@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "name": "ziran/private-storage",
+  "description": "Private document trees for Linux, Android and original IDBFS browser data.",
+  "entries": {
+    "scope": {
+      "source": "scope.ts",
+      "kind": "library"
+    }
+  },
+  "dependencies": {
+    "ziran/storage": "ca9bb2c0f3aefbc0f427d33683a5602c4356c6d9",
+    "ziran/host": "824715902e286f220c243b5d70a6bc5e2616ec50"
+  },
+  "hosts": {
+    "service": "service.json",
+    "include": [
+      "posix.c",
+      "web.ts"
+    ]
+  }
+}

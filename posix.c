@@ -1,0 +1,410 @@
+#define _GNU_SOURCE
+#include "../host/services.h"
+#include "zx/json.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define FILE_LIMIT (1024u * 1024u)
+#define PATH_LIMIT 4096
+#define DIRECTORY_LIMIT 16
+
+static ZxValue field(ZxRuntime *runtime, ZxValue object, const char *key) {
+  return object.type == ZX_OBJECT ? zx_get(runtime, object, zx_utf8(runtime, key))
+                                  : zx_void();
+}
+
+static int flag(ZxValue value) {
+  return value.type == ZX_BOOLEAN && zx_truth(value);
+}
+
+static int equal(ZxValue text, const char *literal) {
+  if (text.type != ZX_STRING || text.heap->length != strlen(literal)) {
+    return 0;
+  }
+  for (size_t i = 0; literal[i]; i++) {
+    if (text.heap->text[i] != (unsigned char)literal[i]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int component(ZxValue value, char name[129]) {
+  if (value.type != ZX_STRING || !value.heap->length || value.heap->length > 128) {
+    return 0;
+  }
+  for (size_t i = 0; i < value.heap->length; i++) {
+    unsigned c = value.heap->text[i];
+    if (!(c == '.' || c == '-' || c == '_' || (c >= 'a' && c <= 'z') ||
+          (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) {
+      return 0;
+    }
+    name[i] = (char)c;
+  }
+  name[value.heap->length] = 0;
+  return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
+}
+
+static ZxValue reply(ZxRuntime *runtime, int ok, const char *key, ZxValue value) {
+  ZxValue keys[] = {zx_utf8(runtime, "ok"), zx_utf8(runtime, key ? key : "")};
+  ZxValue values[] = {zx_boolean(ok), value};
+  return zx_json_stringify(runtime, zx_object(runtime, keys, values, key ? 2 : 1));
+}
+
+static ZxValue status(ZxRuntime *runtime, int ok) {
+  return reply(runtime, ok, NULL, zx_void());
+}
+
+static int close_with_errno(int fd, int result) {
+  int saved = errno;
+  close(fd);
+  errno = saved;
+  return result;
+}
+
+static int child_directory(int parent, const char *name, int create, int private) {
+  if (create && mkdirat(parent, name, 0700) && errno != EEXIST) {
+    return -1;
+  }
+  int fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  if (fd < 0) {
+    return -1;
+  }
+  struct stat metadata;
+  if (private && (fstat(fd, &metadata) || metadata.st_uid != geteuid() ||
+                  (metadata.st_mode & 0777) != 0700)) {
+    errno = EACCES;
+    return close_with_errno(fd, -1);
+  }
+  return fd;
+}
+
+static int absolute_directory(const char *path, int create, int private) {
+  if (!path || path[0] != '/' || !path[1] || strlen(path) >= PATH_LIMIT) {
+    errno = EINVAL;
+    return -1;
+  }
+  char copy[PATH_LIMIT];
+  strcpy(copy, path);
+  int fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (fd < 0) {
+    return -1;
+  }
+  char *state = NULL;
+  char *name = strtok_r(copy, "/", &state);
+  if (!name) {
+    errno = EINVAL;
+    return close_with_errno(fd, -1);
+  }
+  while (name) {
+    char *next = strtok_r(NULL, "/", &state);
+    if (!strcmp(name, ".") || !strcmp(name, "..")) {
+      errno = EINVAL;
+      return close_with_errno(fd, -1);
+    }
+    int child = child_directory(fd, name, create, private && !next);
+    close_with_errno(fd, child);
+    if (child < 0) {
+      return -1;
+    }
+    fd = child;
+    name = next;
+  }
+  return fd;
+}
+
+static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int create) {
+  const char *xdg = getenv("XDG_DATA_HOME");
+#ifdef __ANDROID__
+  (void)runtime;
+  (void)tree;
+  (void)predecessor;
+  (void)create;
+  // Android may expose this sandbox through an alias such as /data/user/0.
+  char *resolved = xdg ? realpath(xdg, NULL) : NULL;
+  if (!resolved) {
+    errno = ENODEV;
+    return -1;
+  }
+  int fd = open(resolved, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  free(resolved);
+  return fd;
+#else
+  if (predecessor) {
+    return open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  }
+  char name[129], override[129], path[PATH_LIMIT];
+  if (!component(field(runtime, tree, "desktopDirectory"), name)) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (component(field(runtime, tree, "desktopOverride"), override)) {
+    const char *selected = getenv(override);
+    if (selected && *selected) {
+      return absolute_directory(selected, create, 1);
+    }
+  }
+  if (!xdg || !*xdg) {
+    const char *home = getenv("HOME");
+    if (!home || !*home ||
+        snprintf(path, sizeof path, "%s/.local/share", home) >= (int)sizeof path) {
+      errno = ENODEV;
+      return -1;
+    }
+    xdg = path;
+  }
+  int base = absolute_directory(xdg, create, 0);
+  if (base < 0) {
+    return -1;
+  }
+  return close_with_errno(base, child_directory(base, name, create, 1));
+#endif
+}
+
+static int open_scope(ZxRuntime *runtime, ZxValue envelope, int predecessor,
+                      int create) {
+  ZxValue folders = field(runtime, envelope, "folders");
+  if (folders.type != ZX_ARRAY || folders.heap->length > DIRECTORY_LIMIT ||
+      (predecessor && folders.heap->length)) {
+    errno = EINVAL;
+    return -1;
+  }
+  char names[DIRECTORY_LIMIT][129];
+  for (size_t i = 0; i < folders.heap->length; i++) {
+    if (!component(folders.heap->items[i], names[i])) {
+      errno = EINVAL;
+      return -1;
+    }
+  }
+  int fd = tree_root(runtime, field(runtime, envelope, "tree"), predecessor, create);
+  for (size_t i = 0; fd >= 0 && i < folders.heap->length; i++) {
+    fd = close_with_errno(fd, child_directory(fd, names[i], create, 1));
+  }
+  return fd;
+}
+
+static int regular(int directory, const char *name, int predecessor) {
+  int fd = openat(directory, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+  if (fd < 0) {
+    return -1;
+  }
+  struct stat metadata;
+  if (fstat(fd, &metadata) || !S_ISREG(metadata.st_mode) ||
+      metadata.st_uid != geteuid() || metadata.st_nlink != 1 ||
+      (!predecessor && (metadata.st_mode & 0777) != 0600) || metadata.st_size < 0 ||
+      metadata.st_size > FILE_LIMIT) {
+    errno = EACCES;
+    return close_with_errno(fd, -1);
+  }
+  return fd;
+}
+
+static void forget(char *bytes, size_t length) {
+  volatile char *destination = bytes;
+  while (length--) {
+    *destination++ = 0;
+  }
+  free(bytes);
+}
+
+// Returns 1 for a complete read, 0 for missing, and -1 for an unreadable file.
+static int read_text(int directory, const char *name, int predecessor, char **output,
+                     size_t *length) {
+  int fd = regular(directory, name, predecessor);
+  if (fd < 0) {
+    return errno == ENOENT ? 0 : -1;
+  }
+  char *bytes = malloc(FILE_LIMIT + 1);
+  if (!bytes) {
+    return close_with_errno(fd, -1);
+  }
+  size_t used = 0;
+  while (used <= FILE_LIMIT) {
+    ssize_t count = read(fd, bytes + used, FILE_LIMIT + 1 - used);
+    if (count == 0) {
+      close(fd);
+      *output = bytes;
+      *length = used;
+      return 1;
+    }
+    if (count < 0 && errno != EINTR) {
+      break;
+    }
+    if (count > 0) {
+      used += (size_t)count;
+    }
+  }
+  forget(bytes, used);
+  return close_with_errno(fd, -1);
+}
+
+static ZxValue read_reply(ZxRuntime *runtime, int result, const char *bytes,
+                          size_t length) {
+  if (result < 0) {
+    return status(runtime, 0);
+  }
+  ZxValue text = zx_utf8_bytes(runtime, bytes ? bytes : "", length);
+  size_t checked;
+  char *encoded = zx_to_utf8_bytes(runtime, text, &checked);
+  int ok = length == checked && (!length || !memcmp(bytes, encoded, length));
+  forget(encoded, checked);
+  if (!ok) {
+    return status(runtime, 0);
+  }
+  ZxValue keys[] = {zx_utf8(runtime, "ok"), zx_utf8(runtime, "missing"),
+                    zx_utf8(runtime, "text")};
+  ZxValue values[] = {zx_boolean(1), zx_boolean(!result), text};
+  return zx_json_stringify(runtime, zx_object(runtime, keys, values, 3));
+}
+
+static int write_text(ZxRuntime *runtime, int directory, const char *name,
+                      const char *bytes, size_t length) {
+  unsigned char random[16];
+  if (length > FILE_LIMIT || !runtime->random_bytes ||
+      !runtime->random_bytes(runtime->host, random, sizeof random)) {
+    return 0;
+  }
+  char temporary[48] = ".ziran-write-";
+  for (size_t i = 0; i < sizeof random; i++) {
+    snprintf(temporary + 13 + i * 2, 3, "%02x", random[i]);
+  }
+  int fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+  if (fd < 0) {
+    return 0;
+  }
+  size_t used = 0;
+  while (used < length) {
+    ssize_t count = write(fd, bytes + used, length - used);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      break;
+    }
+    used += (size_t)count;
+  }
+  int ok = used == length && !fchmod(fd, 0600) && !fsync(fd);
+  if (close(fd)) {
+    ok = 0;
+  }
+  ok = ok && !renameat(directory, temporary, directory, name) && !fsync(directory);
+  if (!ok) {
+    unlinkat(directory, temporary, 0);
+  }
+  return ok;
+}
+
+static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char *name,
+                                  ZxValue request, int compare, int remove) {
+  ZxValue text = field(runtime, request, "text");
+  ZxValue expected = field(runtime, request, "expected");
+  ZxValue missing = field(runtime, expected, "missing");
+  ZxValue old = field(runtime, expected, "text");
+  int absent = flag(missing);
+  if ((!remove && text.type != ZX_STRING) ||
+      (compare && !(absent ? old.type == ZX_VOID
+                           : missing.type == ZX_VOID && old.type == ZX_STRING))) {
+    return status(runtime, 0);
+  }
+  int locked;
+  do {
+    locked = flock(directory, LOCK_EX);
+  } while (locked && errno == EINTR);
+  if (locked) {
+    return status(runtime, 0);
+  }
+  int exists;
+  if (compare) {
+    char *current = NULL;
+    size_t length = 0;
+    exists = read_text(directory, name, 0, &current, &length);
+    int matches = exists == 0 && absent;
+    if (exists == 1 && !absent) {
+      size_t wanted_length;
+      char *wanted = zx_to_utf8_bytes(runtime, old, &wanted_length);
+      matches = length == wanted_length && !memcmp(current, wanted, length);
+      forget(wanted, wanted_length);
+    }
+    forget(current, length);
+    if (exists < 0) {
+      return status(runtime, 0);
+    }
+    if (!matches) {
+      return reply(runtime, 1, "conflict", zx_boolean(1));
+    }
+  } else {
+    int fd = regular(directory, name, 0);
+    exists = fd >= 0;
+    if (exists) {
+      close(fd);
+    } else if (errno != ENOENT) {
+      return status(runtime, 0);
+    }
+  }
+  if (remove) {
+    return status(runtime,
+                  !exists || (!unlinkat(directory, name, 0) && !fsync(directory)));
+  }
+  size_t length;
+  char *bytes = zx_to_utf8_bytes(runtime, text, &length);
+  int ok = write_text(runtime, directory, name, bytes, length);
+  forget(bytes, length);
+  return status(runtime, ok);
+}
+
+static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
+  (void)context;
+  ZxValue parsed = zx_json_parse(runtime, input, 1);
+  if (!flag(field(runtime, parsed, "ok"))) {
+    return status(runtime, 0);
+  }
+  ZxValue envelope = field(runtime, parsed, "value");
+  ZxValue request = field(runtime, envelope, "request");
+  ZxValue operation = field(runtime, request, "op");
+  int predecessor = flag(field(runtime, envelope, "predecessor"));
+  int ready = equal(operation, "ready"), reading = equal(operation, "read");
+  int compare = equal(operation, "casWrite") || equal(operation, "casRemove");
+  int remove = equal(operation, "remove") || equal(operation, "casRemove");
+  int mutate = compare || remove || equal(operation, "write");
+  char name[129];
+  if ((!ready && !component(field(runtime, request, "name"), name)) ||
+      (!ready && !reading && (!mutate || predecessor))) {
+    return status(runtime, 0);
+  }
+  int directory =
+      open_scope(runtime, envelope, predecessor, mutate && (!remove || compare));
+  if (ready) {
+    int ok = directory >= 0 || errno == ENOENT;
+    if (directory >= 0) {
+      close(directory);
+    }
+    return reply(runtime, ok, "ready", zx_boolean(ok));
+  }
+  if (directory < 0) {
+    return reading ? read_reply(runtime, errno == ENOENT ? 0 : -1, NULL, 0)
+                   : status(runtime, remove && !compare && errno == ENOENT);
+  }
+  ZxValue result;
+  if (reading) {
+    size_t length = 0;
+    char *bytes = NULL;
+    int read = read_text(directory, name, predecessor, &bytes, &length);
+    result = read_reply(runtime, read, bytes, length);
+    forget(bytes, length);
+  } else {
+    result = compare_and_modify(runtime, directory, name, request, compare, remove);
+  }
+  close(directory);
+  return result;
+}
+
+void zx_private_storage_prepare(ZxRuntime *runtime, void *platform) {
+  (void)platform;
+  zx_register_service(runtime, "private-storage", call, NULL, NULL);
+}
