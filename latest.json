@@ -1,16 +1,16 @@
 {
   "bundle": {
     "file": "bundle.tar",
-    "sha256": "076848af9dfd8b446e8007bfb5de6247204ca91484b01d98a159cd863e5fae96"
+    "sha256": "7eba7f4092bbcb56fbd2890c098b729b7adc7e4a4579b3dbe9204bc65b2c1f8d"
   },
-  "commit": "653978c6d68ef597c57049f308d3c3b4e47202f2",
+  "commit": "cbab1adfec6c43951c119539949c373663a717b7",
   "dependencies": {
     "ziran/host": {
-      "commit": "824715902e286f220c243b5d70a6bc5e2616ec50",
+      "commit": "266c1f72836abb13d55dc711c30798beabb28dae",
       "source": "sibling:host"
     },
     "ziran/storage": {
-      "commit": "d0cea864105a69aa0b229040b3575c50d5806247",
+      "commit": "2e7829e68775a3b95d0f30ee153b650b80065f7e",
       "source": "sibling:storage"
     }
   },
@@ -51,11 +51,11 @@
             "exports": [
               {
                 "name": "predecessorDocuments",
-                "type": "(arg0: { \"browserMount\": string; \"desktopOverride\"?: string; \"desktopDirectory\": string; }) => { \"read\": (arg0: string) => { \"text\": string; \"missing\": boolean; \"ok\": boolean; }; \"failed\": () => boolean; \"ready\": () => boolean; }"
+                "type": "(arg0: { \"androidPredecessor\"?: { \"suffix\": string; \"prefix\": string; \"file\": string; }; \"browserMount\": string; \"desktopOverride\"?: string; \"desktopDirectory\": string; }) => { \"read\": (arg0: string) => { \"text\": string; \"missing\": boolean; \"ok\": boolean; }; \"failed\": () => boolean; \"ready\": () => boolean; }"
               },
               {
                 "name": "privateDocuments",
-                "type": "(arg0: { \"browserMount\": string; \"desktopOverride\"?: string; \"desktopDirectory\": string; }, arg1: Array<string>) => { \"write\": (arg0: string, arg1: string) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"remove\": (arg0: string) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"writeIf\": (arg0: string, arg1: string, arg2: { \"text\"?: string; \"missing\"?: boolean; }) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"removeIf\": (arg0: string, arg1: { \"text\"?: string; \"missing\"?: boolean; }) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"read\": (arg0: string) => { \"text\": string; \"missing\": boolean; \"ok\": boolean; }; \"failed\": () => boolean; \"ready\": () => boolean; }"
+                "type": "(arg0: { \"androidPredecessor\"?: { \"suffix\": string; \"prefix\": string; \"file\": string; }; \"browserMount\": string; \"desktopOverride\"?: string; \"desktopDirectory\": string; }, arg1: Array<string>) => { \"write\": (arg0: string, arg1: string) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"remove\": (arg0: string) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"writeIf\": (arg0: string, arg1: string, arg2: { \"text\"?: string; \"missing\"?: boolean; }) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"removeIf\": (arg0: string, arg1: { \"text\"?: string; \"missing\"?: boolean; }) => { \"conflict\": () => boolean; \"failed\": () => boolean; \"done\": () => boolean; } | void; \"read\": (arg0: string) => { \"text\": string; \"missing\": boolean; \"ok\": boolean; }; \"failed\": () => boolean; \"ready\": () => boolean; }"
               }
             ],
             "id": "scope.ts"
@@ -68,25 +68,26 @@
       },
       "file": "scope.zx",
       "interface": "scope.zx.d.ts",
-      "interface_sha256": "225a0d9e6fa02c7107a2ec70ecf544079e0e9f30c811b94b1a94985ec357bc29",
+      "interface_sha256": "8226ed7a9375b6fd1c4034e181864ffa6c91bd0b8d47a90deb2a0d7180a431c1",
       "kind": "library",
-      "sha256": "5ed126b94debb1da15d20e08072d2096d33d7f5ff259a42e9545661e316ae71a",
+      "sha256": "ba17754cefaf50e49b15d88b4a676d084bd06190751c2a07858aad4a15ae485d",
       "source": "scope.ts"
     }
   },
   "format": 1,
   "hosts": {
     "files": {
-      "posix.c": "54425869cfc3f880a735fa2441e08b9577d3b176641e9310f2ab908c1c6885e2",
-      "service.json": "5a124c293994f1059f3bb06ab2c7dbaa5c968428ff8aacdf96e0c19eb52b2a3f",
-      "web.ts": "e165d06701039ac46c3fccc6f0074b1dfde56ce139cbff08d55ac586d72ac58d"
+      "java/PredecessorPreferences.java": "7d84d513c1cbfc4dcb10b5bbecbc74889011cb2ba4453dc231175c74cde5b8b4",
+      "posix.c": "f65f72a569a609ccde1f8daea954b3e1affdfc449352f59ac81627ccbc3c3f5c",
+      "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
+      "web.ts": "925cb4c670b75512839467e3f312840dee182a20625828915e6762b1e526bcf5"
     },
     "service": "service.json"
   },
   "name": "ziran/private-storage",
   "toolchain": {
-    "commit": "f8fec3a473e1a28fd75a97db0fb7801416b8885e",
-    "compiler_sha256": "52ae45408b2c76d76cae796829e852a606cd6381c60ad86050166521f27675f0",
+    "commit": "228c0359e4b04470554fd22543ed10c06c416f51",
+    "compiler_sha256": "92c603e3f1365203606878d9afd2947346f487a46ee66cd834b4427530241799",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
