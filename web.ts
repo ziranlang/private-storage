@@ -13,15 +13,9 @@ const opening = JSON.stringify({ ok: true, ready: false });
 type RecordValue = Record<string, unknown>;
 type Outcome = "pending" | "done" | "failed" | "conflict";
 
-interface Entry {
-  timestamp: Date;
-  mode: number;
-  contents?: Uint8Array;
-}
-
 interface Snapshot {
   state: "opening" | "ready" | "failed";
-  files: Map<string, Entry>;
+  files: Map<string, unknown>;
 }
 
 interface Mount {
@@ -46,17 +40,22 @@ function component(value: unknown): value is string {
   );
 }
 
-function regular(entry: Entry, predecessor: boolean): boolean {
+function regular(
+  entry: unknown,
+  predecessor: boolean
+): entry is { contents: Uint8Array } {
+  const record = object(entry);
   return (
-    (entry.mode & kindMask) === (fileMode & kindMask) &&
-    (predecessor || (entry.mode & 0o777) === (fileMode & 0o777)) &&
-    entry.contents instanceof Uint8Array &&
-    entry.contents.byteLength <= maxBytes
+    typeof record?.mode === "number" &&
+    (record.mode & kindMask) === (fileMode & kindMask) &&
+    (predecessor || (record.mode & 0o777) === (fileMode & 0o777)) &&
+    record.contents instanceof Uint8Array &&
+    record.contents.byteLength <= maxBytes
   );
 }
 
-function text(entry: Entry | undefined, predecessor: boolean): string | undefined {
-  if (entry === undefined || !regular(entry, predecessor)) {
+function text(entry: unknown, predecessor: boolean): string | undefined {
+  if (!regular(entry, predecessor)) {
     return undefined;
   }
   try {
@@ -84,10 +83,10 @@ function createMissingDirectories(
     path += "/" + folders[index++];
     const directory = store.get(path);
     directory.onsuccess = () => {
-      const existing = directory.result as Entry | undefined;
+      const existing: unknown = directory.result;
       if (existing === undefined) {
         store.put({ mode: directoryMode, timestamp: new Date() }, path);
-      } else if (existing.mode !== directoryMode) {
+      } else if (object(existing)?.mode !== directoryMode) {
         store.transaction.abort();
         return;
       }
@@ -118,7 +117,7 @@ export function prepare() {
     const prefix = directory + "/";
     const range = IDBKeyRange.bound(prefix, prefix + "\uffff");
     const cursor = store.openCursor(range);
-    const files = new Map<string, Entry>();
+    const files = new Map<string, unknown>();
     cursor.onsuccess = () => {
       const item = cursor.result;
       if (item === null) {
@@ -133,7 +132,7 @@ export function prepare() {
           return;
         }
         if (component(name)) {
-          files.set(item.key, item.value as Entry);
+          files.set(item.key, item.value);
         }
       }
       item.continue();
@@ -246,10 +245,10 @@ export function prepare() {
     writes.set(id, "pending");
     const store = transaction.objectStore(storeName);
     const current = store.get(path);
-    let result: Entry | undefined;
+    let result: unknown;
     let outcome: Outcome = "done";
     current.onsuccess = () => {
-      result = current.result as Entry | undefined;
+      result = current.result;
       if (result !== undefined && !regular(result, false)) {
         transaction.abort();
         return;
