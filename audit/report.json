@@ -11,7 +11,7 @@
     "scope.ts": "3f3c89c71ead0e830e9c965ecabdfc37672bd8ae95b1a455e6d7ef46ab40962e",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
     "web.ts": "925cb4c670b75512839467e3f312840dee182a20625828915e6762b1e526bcf5",
-    "zx-package.json": "d71501020be529b48dfc00c3547e172b30c86e2ce33940cfa54cb0e663fe2aaf"
+    "zx-package.json": "2aa199931a37eef1a025cfafe2c254754a314f4889aef8f3d91e4f0fe5eca959"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -174,6 +174,15 @@
       "reviewed_at": "2026-12-09",
       "reviewer": "Codex-assisted internal review",
       "source_commit": "f3f79a5d7990c9ac3f68552a3e4ee2943271ffc5",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Compared the changed manifest pins against the exact registered Tao cohort commits for ziran/storage. Other source fingerprints match the preceding review."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "cb99939286bc1c4c6a71877bcbc6a614dc94e0e3",
       "files": [
         "zx-package.json"
       ],
