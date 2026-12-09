@@ -11,7 +11,7 @@
     "scope.ts": "3f3c89c71ead0e830e9c965ecabdfc37672bd8ae95b1a455e6d7ef46ab40962e",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
     "web.ts": "925cb4c670b75512839467e3f312840dee182a20625828915e6762b1e526bcf5",
-    "zx-package.json": "3ed61684558a7c3b1cabbe1dedf9ed6a991d573a68a4cc75b5e3457c56d0c9db"
+    "zx-package.json": "a003a2832fa6199c4c4cbf25da0622d2ba2e9b727ec0e976e2f4d03134c10736"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -214,6 +214,24 @@
         "zx-package.json"
       ],
       "scope": "Reviewed exact package dependencies ziran/storage against the Ziran cohort. The shared bytes C implementation retains lowercase hex output and unpadded base64url with canonical trailing-bit checks. All previously reviewed provider source hashes matched."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "8c57f6d5a3e3fe660ac835829badab640c56dac9",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Compared the package dependency targets ziran/storage@1537614, ziran/host@e3b4f6b with Tao SDK 39b6b8b. Reviewed the Host additions that resolve explicit native service names through the embedding. The existing provider source hashes match the preceding review."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "8c57f6d5a3e3fe660ac835829badab640c56dac9",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Checked the peer versions ziran/host@3e9b517b8be8, ziran/storage@e626bcebd723 against the corrected SDK declarations at adf393fc3769. Existing provider source hashes remain covered by their preceding reviews."
     }
   ]
 }

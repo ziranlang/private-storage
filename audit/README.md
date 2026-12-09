@@ -57,3 +57,9 @@ their review hashes and the manifest pins match the current cohort.
 The package dependency follow-up reviewed `b2e0a46`. The
 manifest aligns the exact dependency commits with the shared C bytes
 revision. The previously reviewed provider source hashes matched.
+
+The SDK follow-up reviewed `8c57f6d`. The package manifest pins match the
+SDK cohort. The existing provider source hashes match the preceding review.
+
+The declaration refresh advances the peer manifest pins for
+ziran/host@3e9b517b8be8, ziran/storage@e626bcebd723.
