@@ -3,14 +3,14 @@
     "file": "bundle.tar",
     "sha256": "7eba7f4092bbcb56fbd2890c098b729b7adc7e4a4579b3dbe9204bc65b2c1f8d"
   },
-  "commit": "95d67fed6bc2fcec3ed27a8d876960a157d27002",
+  "commit": "8c57f6d5a3e3fe660ac835829badab640c56dac9",
   "dependencies": {
     "ziran/host": {
-      "commit": "266c1f72836abb13d55dc711c30798beabb28dae",
+      "commit": "e3b4f6b119b68353dfb2b474831194fca9949e1b",
       "source": "sibling:host"
     },
     "ziran/storage": {
-      "commit": "42b2e1d9d2398c37f16b06d339c74df05e010ad1",
+      "commit": "1537614a76c70aba217f6aefb7063bf116a1776a",
       "source": "sibling:storage"
     }
   },
@@ -68,7 +68,7 @@
       },
       "file": "scope.zx",
       "interface": "scope.zx.d.ts",
-      "interface_sha256": "8226ed7a9375b6fd1c4034e181864ffa6c91bd0b8d47a90deb2a0d7180a431c1",
+      "interface_sha256": "1216f91e95a1514c80599917cddfa6df3b97c45a9bef36eccfb6224c26d82929",
       "kind": "library",
       "sha256": "ba17754cefaf50e49b15d88b4a676d084bd06190751c2a07858aad4a15ae485d",
       "source": "scope.ts"
@@ -86,8 +86,8 @@
   },
   "name": "ziran/private-storage",
   "toolchain": {
-    "commit": "1a059284ec251edfa8d3bcfc162030fd0c67c3d0",
-    "compiler_sha256": "4f0f125970f2e1a364e2ab611c3a9ca18dc7bed4359a3b8c8d39aa0eb25c7edb",
+    "commit": "39b6b8b54309910287eb9a9ae21ae36cfbe7ecb0",
+    "compiler_sha256": "8807df313b44eb0c10745836a459ab4c3150498c7eb6cc76f0befff30ca21866",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
