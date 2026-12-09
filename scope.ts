@@ -7,6 +7,7 @@ export interface FileTree {
   desktopDirectory: string;
   desktopOverride?: string;
   browserMount: string;
+  androidPredecessor?: { file: string; prefix: string; suffix: string };
 }
 
 const storage = service("private-storage");

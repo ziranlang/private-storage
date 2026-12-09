@@ -1,6 +1,9 @@
 {
   "prepare": "zx_private_storage_prepare",
   "native": { "sources": ["posix.c"] },
-  "android": { "sources": ["posix.c"] },
+  "android": {
+    "sources": ["posix.c"],
+    "java": ["java/PredecessorPreferences.java"]
+  },
   "web": "web.ts"
 }

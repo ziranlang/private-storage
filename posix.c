@@ -1,6 +1,9 @@
 #define _GNU_SOURCE
 #include "../host/services.h"
 #include "zx/json.h"
+#ifdef __ANDROID__
+#include "../host/android.h"
+#endif
 
 #include <errno.h>
 #include <fcntl.h>
@@ -85,6 +88,7 @@ static int child_directory(int parent, const char *name, int create, int private
   return fd;
 }
 
+#ifndef __ANDROID__
 static int absolute_directory(const char *path, int create, int private) {
   if (!path || path[0] != '/' || !path[1] || strlen(path) >= PATH_LIMIT) {
     errno = EINVAL;
@@ -118,6 +122,8 @@ static int absolute_directory(const char *path, int create, int private) {
   }
   return fd;
 }
+
+#endif
 
 static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int create) {
   const char *xdg = getenv("XDG_DATA_HOME");
@@ -358,8 +364,38 @@ static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char 
   return status(runtime, ok);
 }
 
+#ifdef __ANDROID__
+static ZxValue read_preference(ZxRuntime *runtime, ZxJavaService *service,
+                               ZxValue envelope, const char *name) {
+  ZxValue tree = field(runtime, envelope, "tree");
+  ZxValue source = field(runtime, tree, "androidPredecessor");
+  if (source.type == ZX_VOID) {
+    return read_reply(runtime, 0, NULL, 0);
+  }
+  char file[129], prefix[129], suffix[129];
+  if (!component(field(runtime, source, "file"), file) ||
+      !component(field(runtime, source, "prefix"), prefix) ||
+      !component(field(runtime, source, "suffix"), suffix)) {
+    return status(runtime, 0);
+  }
+  size_t length = strlen(name), head = strlen(prefix), tail = strlen(suffix);
+  if (length <= head + tail || strncmp(name, prefix, head) ||
+      strcmp(name + length - tail, suffix)) {
+    return read_reply(runtime, 0, NULL, 0);
+  }
+  ZxValue keys[] = {zx_utf8(runtime, "file"), zx_utf8(runtime, "key")};
+  ZxValue values[] = {zx_utf8(runtime, file),
+                      zx_utf8_bytes(runtime, name + head, length - head - tail)};
+  ZxValue request = zx_json_stringify(runtime, zx_object(runtime, keys, values, 2));
+  ZxValue reply = zx_java_call(runtime, service, request);
+  return reply.type == ZX_STRING ? reply : status(runtime, 0);
+}
+#endif
+
 static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
+#ifndef __ANDROID__
   (void)context;
+#endif
   ZxValue parsed = zx_json_parse(runtime, input, 1);
   if (!flag(field(runtime, parsed, "ok"))) {
     return status(runtime, 0);
@@ -395,6 +431,12 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
     size_t length = 0;
     char *bytes = NULL;
     int read = read_text(directory, name, predecessor, &bytes, &length);
+#ifdef __ANDROID__
+    if (read == 0 && predecessor) {
+      close(directory);
+      return read_preference(runtime, context, envelope, name);
+    }
+#endif
     result = read_reply(runtime, read, bytes, length);
     forget(bytes, length);
   } else {
@@ -405,6 +447,13 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
 }
 
 void zx_private_storage_prepare(ZxRuntime *runtime, void *platform) {
+#ifdef __ANDROID__
+  zx_register_service(
+      runtime, "private-storage", call,
+      zx_java_service(platform, "com/ziran/modules/PredecessorPreferences"),
+      zx_java_dispose);
+#else
   (void)platform;
   zx_register_service(runtime, "private-storage", call, NULL, NULL);
+#endif
 }
