@@ -3,14 +3,14 @@
     "file": "bundle.tar",
     "sha256": "7eba7f4092bbcb56fbd2890c098b729b7adc7e4a4579b3dbe9204bc65b2c1f8d"
   },
-  "commit": "cbab1adfec6c43951c119539949c373663a717b7",
+  "commit": "95d67fed6bc2fcec3ed27a8d876960a157d27002",
   "dependencies": {
     "ziran/host": {
       "commit": "266c1f72836abb13d55dc711c30798beabb28dae",
       "source": "sibling:host"
     },
     "ziran/storage": {
-      "commit": "2e7829e68775a3b95d0f30ee153b650b80065f7e",
+      "commit": "42b2e1d9d2398c37f16b06d339c74df05e010ad1",
       "source": "sibling:storage"
     }
   },
@@ -86,8 +86,8 @@
   },
   "name": "ziran/private-storage",
   "toolchain": {
-    "commit": "228c0359e4b04470554fd22543ed10c06c416f51",
-    "compiler_sha256": "92c603e3f1365203606878d9afd2947346f487a46ee66cd834b4427530241799",
+    "commit": "1a059284ec251edfa8d3bcfc162030fd0c67c3d0",
+    "compiler_sha256": "4f0f125970f2e1a364e2ab611c3a9ca18dc7bed4359a3b8c8d39aa0eb25c7edb",
     "repository": "ziran/tao",
     "ziran_sha256": "840363c61122ea2f83415205eb6d8d645bb4adc4c9b4e738528b6a0136156308"
   }
