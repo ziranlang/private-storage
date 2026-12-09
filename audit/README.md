@@ -48,3 +48,8 @@ The manifest follow-up reviewed `8acca46`. Its Storage pin incorporates the
 reviewed crypto revision used for account document names. The subsequent
 Storage commit `147959f` only records the review. The Private Storage
 provider sources matched their review hashes.
+
+The Android host dependency follow-up reviewed `685d60b`.
+The shared host resolves app Java classes through the application class
+loader on native-created threads. The provider source files matched
+their review hashes and the manifest pins match the current cohort.
