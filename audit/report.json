@@ -1,0 +1,174 @@
+{
+  "format": 1,
+  "module": "private-storage",
+  "audit_kind": "source-review",
+  "reviewer": "Codex-assisted internal review",
+  "reviewed_at": "2026-12-09",
+  "source_commit": "653978c6d68ef597c57049f308d3c3b4e47202f2",
+  "source_files": {
+    "java/PredecessorPreferences.java": "7d84d513c1cbfc4dcb10b5bbecbc74889011cb2ba4453dc231175c74cde5b8b4",
+    "posix.c": "f65f72a569a609ccde1f8daea954b3e1affdfc449352f59ac81627ccbc3c3f5c",
+    "scope.ts": "3f3c89c71ead0e830e9c965ecabdfc37672bd8ae95b1a455e6d7ef46ab40962e",
+    "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
+    "web.ts": "925cb4c670b75512839467e3f312840dee182a20625828915e6762b1e526bcf5",
+    "zx-package.json": "36fe047afd74da7e080597ec9bd893ab09be7444bfa2edb9a5b309d37d725d8e"
+  },
+  "status": "reviewed-with-findings",
+  "findings": [
+    {
+      "id": "PRIVSTORE-1",
+      "severity": "medium",
+      "status": "open",
+      "title": "Storage service callers can select their own scopes",
+      "files": [
+        "scope.ts",
+        "posix.c",
+        "web.ts",
+        "java/PredecessorPreferences.java"
+      ],
+      "evidence": "The host wrapper captures a configured tree and folders. The raw registered service accepts a tree and folders on each call. Linux checks owner and mode when resolving a directory, Android uses the app files root, and the browser allows an origin-scoped IDBFS mount selected by the caller. These checks enforce path shape and platform ownership. The dispatcher does not bind a tree to a particular guest or link a browser status ticket to its original scope. On Android, trusted callers additionally choose the predecessor preference file and key mapping.",
+      "recommendation": "Grant embedded guests the host-mediated document client for their assigned tree. Keep access to the underlying service in trusted code."
+    },
+    {
+      "id": "PRIVSTORE-2",
+      "severity": "low",
+      "status": "open",
+      "title": "Native sync failure can follow a visible mutation",
+      "files": [
+        "posix.c"
+      ],
+      "evidence": "Replacement calls renameat before syncing the directory. Removal calls unlinkat before its directory sync. If that sync fails, the path can already show the new state even though the operation returns failure.",
+      "recommendation": "Read the document state before retrying an important mutation after I/O failure. Interpret readback and crash durability separately."
+    },
+    {
+      "id": "PRIVSTORE-3",
+      "severity": "low",
+      "status": "open",
+      "title": "Browser read views can lag another writer",
+      "files": [
+        "web.ts"
+      ],
+      "evidence": "The provider caches immediate-child records when a scope opens. Writes made by other current providers trigger refresh through BroadcastChannel when present. Earlier IDBFS writers and other origin code may not emit that notification. Conditional operations compare the live IndexedDB row in the write transaction.",
+      "recommendation": "Complete same-origin predecessor cutover before concurrent use. When coordinating writers, honor the compare conflict and reload or refresh the view when needed."
+    },
+    {
+      "id": "PRIVSTORE-4",
+      "severity": "low",
+      "status": "open",
+      "title": "Scope and snapshot resources have no aggregate limit",
+      "files": [
+        "posix.c",
+        "web.ts"
+      ],
+      "evidence": "Files and submissions have a 1 MiB limit and scopes can have at most 16 folders. A browser snapshot still retains every immediate matching row, and the mount and snapshot maps grow for each new name until disposal. IndexedDB loads record values before the provider validates their type and size.",
+      "recommendation": "Limit distinct mounts and directories at the trusted host. Measure actual directories before changing the unrestricted aggregate behavior for existing data."
+    },
+    {
+      "id": "PRIVSTORE-5",
+      "severity": "low",
+      "status": "open",
+      "title": "Provider locks coordinate current writers and current transactions",
+      "files": [
+        "posix.c",
+        "web.ts"
+      ],
+      "evidence": "The POSIX lock is advisory and older processes can still write files directly. The browser compare is transaction-local and older same-origin clients can commit later through their own sync mechanism.",
+      "recommendation": "Finish predecessor imports as a cutover, and coordinate external or older writers separately."
+    },
+    {
+      "id": "PRIVSTORE-6",
+      "severity": "low",
+      "status": "fixed",
+      "title": "Malformed browser rows can interrupt an operation",
+      "files": [
+        "web.ts"
+      ],
+      "evidence": "Snapshot and transaction consumers cast values from the shared FILE_DATA store to Entry. A stored null entry can reach regular or the directory mode check before the code can return its failure response.",
+      "recommendation": "Validate structured record values before property access and return the normal provider error for malformed entries.",
+      "remediation_commit": "a7e71f0e59a3f918ec158e01f98e438c0afb61d1",
+      "verification": "Chromium original IDBFS integration receipt a54bded2e75a214c51c3563f7333a5a178c7 covered malformed rows and normal read, durable compare and write, and isolation."
+    },
+    {
+      "id": "PRIVSTORE-7",
+      "severity": "low",
+      "status": "fixed",
+      "title": "Android predecessor limit needs to measure UTF-8 bytes",
+      "files": [
+        "java/PredecessorPreferences.java"
+      ],
+      "evidence": "The draft measured UTF-16 code units although the receiving document provider limits UTF-8 bytes. The pushed Java source counts each UTF-8 code point and rejects unpaired surrogates. Its early code-unit cap bounds the count and keeps the integer below overflow.",
+      "remediation_commit": "7ceab8b1fd2c2a66633335befa8b9ed536315ef8",
+      "verification": "The x86_64 migration fixture exercised multibyte predecessor settings. The review also inspected the source-level bounds."
+    }
+  ],
+  "limitations": [
+    "The review covers maintained module source and service/package metadata. It checks the operating-system and browser behavior only at those interfaces.",
+    "The native private storage and migration check is supplemental evidence, run 6141cfa03734571b85efb05fd78c0a0ac7ef. Power loss, hostile same-origin scripts, and network filesystem locking were outside that check.",
+    "Application migration policy, Android application backup configuration, and host guest isolation require separate review.",
+    "The Android emulator fixture covered prefer-file behavior and the absent individual file using the app files directory created by Android. It did not exercise an absent or unresolvable app files root."
+  ],
+  "quantum": {
+    "classification": "local document provider",
+    "algorithms": [],
+    "notes": "The provider persists UTF-8 plaintext and uses host randomness for native temporary names. Confidentiality and authentication require the application or platform boundary."
+  },
+  "references": [
+    {
+      "title": "Android app-specific files",
+      "url": "https://developer.android.com/training/data-storage/app-specific",
+      "accessed_at": "2026-12-09"
+    },
+    {
+      "title": "XDG Base Directory Specification",
+      "url": "https://specifications.freedesktop.org/basedir/latest/",
+      "accessed_at": "2026-12-09"
+    },
+    {
+      "title": "W3C Indexed Database API 3.0",
+      "url": "https://w3c.github.io/IndexedDB/",
+      "accessed_at": "2026-12-09"
+    },
+    {
+      "title": "WHATWG Storage Standard",
+      "url": "https://storage.spec.whatwg.org/",
+      "accessed_at": "2026-12-09"
+    },
+    {
+      "title": "Emscripten IDBFS v21 source",
+      "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/3.1.56/src/library_idbfs.js",
+      "accessed_at": "2026-12-09"
+    }
+  ],
+  "follow_up_reviews": [
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "a7e71f0e59a3f918ec158e01f98e438c0afb61d1",
+      "files": [
+        "web.ts"
+      ],
+      "scope": "Checked record shape and size for direct reads, directory records and writable snapshots and transaction comparisons. Malformed entries use the normal provider error."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "7ceab8b1fd2c2a66633335befa8b9ed536315ef8",
+      "files": [
+        "java/PredecessorPreferences.java",
+        "posix.c",
+        "scope.ts",
+        "service.json"
+      ],
+      "scope": "Traced native registration, path and key validation, file precedence, UTF-8 bounds, and the read-only predecessor boundary. The Android fixture used the real prior package identity, preferences and files."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "7ceab8b1fd2c2a66633335befa8b9ed536315ef8",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Compared the changed manifest pins against the exact registered Tao cohort commits for ziran/storage, ziran/host. Other source fingerprints match the preceding review."
+    }
+  ]
+}
