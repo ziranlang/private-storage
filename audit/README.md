@@ -43,3 +43,8 @@ emulator check seeded previous settings and a previous version of a document.
 It confirmed that the document took precedence and that migrated preferences,
 UTF-8, theme and output file modes matched the expected application state
 (`f8de92c9aef8d9bbf0de296f6be83ccaba7e`).
+
+The manifest follow-up reviewed `8acca46`. Its Storage pin incorporates the
+reviewed crypto revision used for account document names. The subsequent
+Storage commit `147959f` only records the review. The Private Storage
+provider sources matched their review hashes.
