@@ -4,7 +4,7 @@
   "audit_kind": "source-review",
   "reviewer": "Codex-assisted internal review",
   "reviewed_at": "2026-12-10",
-  "source_commit": "19e928d8a1efe4cabe34b98f3ea6c65baaaae461",
+  "source_commit": "4a7bcd9723aa8150123cbeaa055bd73c97b82dc3",
   "source_files": {
     "client.c": "e4309b48af3d1ebabb0edf6c9ad9de56d4fecf1f5b299ad0ae86ca0f7b4a85f1",
     "java/PredecessorPreferences.java": "7d84d513c1cbfc4dcb10b5bbecbc74889011cb2ba4453dc231175c74cde5b8b4",
@@ -14,7 +14,7 @@
     "scope.ts": "5f8ca94e320ffd36e45ab77a6a301cd142ee3ae0621d57036b87a87fa8940cab",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
     "web.ts": "d589f11a77b87351224fecfaef7c745b219c3fa115f00d9a0e8043973125754c",
-    "zx-package.json": "6395c18d90bc17bb63c28cc45d20c089c1f90927696cb908abbb3ca879cc353a"
+    "zx-package.json": "18e741bc193dc36701ef80533f145580d0de4180d4fd2b4d4330222fc03425d5"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -308,6 +308,15 @@
         "zx-package.json"
       ],
       "scope": "Traced C provider discovery, conversion of Lua and ZX scopes, bounds checks, native document path handling, browser rejection and Android predecessor dispatch from the typed interface through host registration. Confirmed the inherited Java predecessor source fingerprint."
+    },
+    {
+      "reviewed_at": "2026-12-10",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "4a7bcd9723aa8150123cbeaa055bd73c97b82dc3",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Reviewed the Storage peer pin at 45c5983f81a8cb9a7b294653a85285cc50291449. Its C adapter decodes Lua text when forming document requests and scope hashes. The TypeScript document, compare-and-write and provider ownership contracts used by Private Storage remain the same. Verified all unchanged Private Storage source fingerprints."
     }
   ]
 }

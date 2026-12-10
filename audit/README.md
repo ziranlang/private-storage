@@ -97,3 +97,9 @@ The browser provider fixture verified that native path requests fail before
 mount setup (`2d2430c048107adaf361e2b91d6ac9d39bcf`).
 The Android ARM64 NDK checked the current C client and provider sources
 (`a59f1902745044d8746dde18838c26bfe5b1`).
+
+The follow-up at `4a7bcd9` reviewed the dependency on Storage `45c5983`.
+Storage now decodes Lua text before constructing a document request or scope
+hash. The TypeScript document operations and compare-and-write semantics used
+here keep the same wire format and provider ownership. All Private Storage
+provider sources matched their preceding fingerprints.
