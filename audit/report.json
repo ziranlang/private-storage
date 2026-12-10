@@ -8,10 +8,10 @@
   "source_files": {
     "java/PredecessorPreferences.java": "7d84d513c1cbfc4dcb10b5bbecbc74889011cb2ba4453dc231175c74cde5b8b4",
     "posix.c": "f65f72a569a609ccde1f8daea954b3e1affdfc449352f59ac81627ccbc3c3f5c",
-    "scope.ts": "3f3c89c71ead0e830e9c965ecabdfc37672bd8ae95b1a455e6d7ef46ab40962e",
+    "scope.ts": "aa219cdee6b894dfbcfb7933ea3878861069925c8930246d1ac72bf96b513e98",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
     "web.ts": "925cb4c670b75512839467e3f312840dee182a20625828915e6762b1e526bcf5",
-    "zx-package.json": "a003a2832fa6199c4c4cbf25da0622d2ba2e9b727ec0e976e2f4d03134c10736"
+    "zx-package.json": "101a87ee5ffed8d989360d768a48ad2c536a139364dd0fe1baf78d14c9b26af2"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -232,6 +232,24 @@
         "zx-package.json"
       ],
       "scope": "Checked the peer versions ziran/host@3e9b517b8be8, ziran/storage@e626bcebd723 against the corrected SDK declarations at adf393fc3769. Existing provider source hashes remain covered by their preceding reviews."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "e7bb206c3521950278baf0d716594bf8e2efe064",
+      "files": [
+        "scope.ts"
+      ],
+      "scope": "Compared scope.ts with its prior reviewed fingerprint. The only source change is the import of fixed host or UI bindings from the canonical core. The called binding, arguments, and provider implementations are identical."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "e7bb206c3521950278baf0d716594bf8e2efe064",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Aligned exact package peer versions to the integrated SDK graph. ziran/storage@d2b486fa918b."
     }
   ]
 }

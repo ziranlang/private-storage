@@ -63,3 +63,8 @@ SDK cohort. The existing provider source hashes match the preceding review.
 
 The declaration refresh advances the peer manifest pins for
 ziran/host@3e9b517b8be8, ziran/storage@e626bcebd723.
+
+Source follow-up at `e7bb206`. Compared scope.ts with its prior reviewed
+fingerprint. The only source change is the import of fixed host or UI
+bindings from the canonical core. The called binding, arguments, and
+provider implementations are identical.
