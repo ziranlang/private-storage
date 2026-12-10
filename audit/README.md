@@ -68,3 +68,7 @@ Source follow-up at `e7bb206`. Compared scope.ts with its prior reviewed
 fingerprint. The only source change is the import of fixed host or UI
 bindings from the canonical core. The called binding, arguments, and
 provider implementations are identical.
+
+Verified exact SDK peer pins for ziran/storage@1cb610c4ab74. The storage C
+port retains the typed document, account-scope and compare-and-write
+contracts used by this module.

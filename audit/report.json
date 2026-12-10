@@ -11,7 +11,7 @@
     "scope.ts": "aa219cdee6b894dfbcfb7933ea3878861069925c8930246d1ac72bf96b513e98",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
     "web.ts": "925cb4c670b75512839467e3f312840dee182a20625828915e6762b1e526bcf5",
-    "zx-package.json": "101a87ee5ffed8d989360d768a48ad2c536a139364dd0fe1baf78d14c9b26af2"
+    "zx-package.json": "6399fa30be73b6bad433b8a12163c17e21c5f21956109e3494fd995d80e0cbd6"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -250,6 +250,15 @@
         "zx-package.json"
       ],
       "scope": "Aligned exact package peer versions to the integrated SDK graph. ziran/storage@d2b486fa918b."
+    },
+    {
+      "reviewed_at": "2026-12-09",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "8d38f5672255d55bf036eebce65fdfb1106458c5",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Verified exact SDK peer pins for ziran/storage@1cb610c4ab74. The storage C port retains the typed document, account-scope and compare-and-write contracts used by this module."
     }
   ]
 }
