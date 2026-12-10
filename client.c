@@ -34,12 +34,10 @@ static ZxValue folder_list(ZxRuntime *r, ZxValue folders) {
   if (folders.type != ZX_TABLE) {
     return folders;
   }
-  ZxValue length = zx_get(r, folders, zx_utf8(r, "length"));
-  if (length.type != ZX_NUMBER || length.number < 0 ||
-      length.number > PRIVATE_STORAGE_DIRECTORY_LIMIT) {
+  size_t count = zx_table_length(folders);
+  if (count > PRIVATE_STORAGE_DIRECTORY_LIMIT) {
     return zx_null();
   }
-  size_t count = (size_t)length.number;
   ZxValue entries[PRIVATE_STORAGE_DIRECTORY_LIMIT];
   for (size_t i = 0; i < count; i++) {
     entries[i] = zx_lua_text(r, zx_get(r, folders, zx_number((double)i)));
