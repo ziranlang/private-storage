@@ -14,7 +14,7 @@
     "scope.ts": "5f8ca94e320ffd36e45ab77a6a301cd142ee3ae0621d57036b87a87fa8940cab",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
     "web.ts": "d589f11a77b87351224fecfaef7c745b219c3fa115f00d9a0e8043973125754c",
-    "zx-package.json": "bc672f1b951b8f33221b2083b77e6bcd0bdd4b01ae22c71cf78f17b38a49115a"
+    "zx-package.json": "956695c4a60d0a7ccbae73e8f6e23d0c5e99602084b82399a25f1679399469c5"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -326,6 +326,15 @@
         "zx-package.json"
       ],
       "scope": "Checked the Storage 630e211 dependency and the distinction between the scoped JSON document client and the framed local client in Storage. Linux UBSan compared the previous and updated client against the scoped POSIX provider with the same UTF-8, NUL, missing document, CAS, removal, scope and predecessor expectations (dd59593003368a9fca63beb05af690fc60e2). The current compiler built the entry and verified the three public declarations (b55eb2757c8d92734d54205027fe5dd26d9a)."
+    },
+    {
+      "reviewed_at": "2026-12-10",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "38576cfc4bb0ffd88fdd6c2fa04e911b8878eaa6",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Compared the manifest with the preceding review. The description is the only changed field. All other reviewed source fingerprints matched."
     }
   ]
 }

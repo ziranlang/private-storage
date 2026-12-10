@@ -113,3 +113,6 @@ NUL, compare conflicts, replacement, removal, independent scopes and
 read-only predecessor files (`dd59593003368a9fca63beb05af690fc60e2`).
 The current compiler also built the ZX entry and verified its three exported
 declarations (`b55eb2757c8d92734d54205027fe5dd26d9a`).
+
+The manifest follow-up at `38576cfc4bb0` verified the description edit.
+All other manifest fields and reviewed source fingerprints matched.
