@@ -14,7 +14,7 @@
     "scope.ts": "5f8ca94e320ffd36e45ab77a6a301cd142ee3ae0621d57036b87a87fa8940cab",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
     "web.ts": "d589f11a77b87351224fecfaef7c745b219c3fa115f00d9a0e8043973125754c",
-    "zx-package.json": "500c02ee81e190816d613bd99d401be49bf90d86e49c61282dbccc14f645b650"
+    "zx-package.json": "e6471f8993b02635a00178a5c28c63746cd59a37e1e3f4b24a9aca238986ae2e"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -362,6 +362,16 @@
         "zx-package.json"
       ],
       "scope": "Compared dependency changes with the prior review and checked each new exact commit against its canonical module checkout. All other manifest fields and reviewed source fingerprints matched."
+    },
+    {
+      "reviewed_at": "2026-12-10",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "05b6deaeb029a9d3151154376ddb8f23483a3554",
+      "files": [
+        "zx-package.json"
+      ],
+      "scope": "Updated only the exact ziran/storage dependency from b92dceb to reviewed C browser provider 2317e56f26618343997554a2ccbfd29e6ccdd461. All other manifest fields and reviewed source fingerprints match the preceding review.",
+      "verification": "A normal current-tree WebAssembly build linked the exact canonical storage 2317e56 checkout. Private headless Chromium storage suites matched the preserved TypeScript provider on 36, 38 and 37 assertions, including peer refresh, conditional conflicts, origin isolation and accepted writes after disposal. Published SDK/app lock integration is owned by the cohort coordinator."
     }
   ]
 }

@@ -116,3 +116,8 @@ declarations (`b55eb2757c8d92734d54205027fe5dd26d9a`).
 
 The manifest follow-up at `38576cfc4bb0` verified the description edit.
 All other manifest fields and reviewed source fingerprints matched.
+
+The dependency follow-up at `05b6deaeb029` selects Storage `2317e56`,
+the reviewed C browser provider. All other manifest fields and reviewed
+source fingerprints matched. Normal linked WebAssembly storage suites matched
+the TypeScript reference on 36, 38 and 37 assertions in private Chromium.
