@@ -1,5 +1,5 @@
 import { parseJson } from "ziran";
-import { service } from "ziran/host";
+import { service } from "ziran";
 import { documentClient } from "../storage/client";
 import type { ReadableDocuments, RemovableDocuments } from "../storage/client";
 
