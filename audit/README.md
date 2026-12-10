@@ -72,3 +72,28 @@ provider implementations are identical.
 Verified exact SDK peer pins for ziran/storage@1cb610c4ab74. The storage C
 port retains the typed document, account-scope and compare-and-write
 contracts used by this module.
+
+The review at `19e928d` followed the scoped transport through C registration,
+Lua and ZX value conversion, and the filesystem and browser dispatchers. The
+transport uses the runtime's Lua sequence length and enforces the same
+16-folder limit as the POSIX provider. The Android provider calls the
+read-only Java preferences participant only after a predecessor file is
+reported missing in the application files directory.
+
+The native document path operation validates an existing entry's type, owner,
+link count and 0600 mode. It allows a new file in a validated scope. The
+provider closes the directory descriptor after turning it into a pathname. A
+native document library resolves that pathname again and controls file size,
+permissions and its write protocol. This operation belongs in the trusted
+host. Guests receive the host-mediated document client. The browser and
+predecessor scopes reject native path requests.
+
+The Linux sanitizer check exercised native path resolution, the Lua and ZX
+scope inputs, the folder limit and a 0600 text round trip
+(`e65e13f7cf5fe8a17336c01e0a29fd99bf7c`). The earlier native CLI check exercised
+the XDG and override paths, predecessor file reads, directory mode, and
+rejection of invalid path and file kinds (`40c6014c326fb164e3ec084186a613c77212`).
+The browser provider fixture verified that native path requests fail before
+mount setup (`2d2430c048107adaf361e2b91d6ac9d39bcf`).
+The Android ARM64 NDK checked the current C client and provider sources
+(`a59f1902745044d8746dde18838c26bfe5b1`).

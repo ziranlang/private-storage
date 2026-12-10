@@ -3,15 +3,18 @@
   "module": "private-storage",
   "audit_kind": "source-review",
   "reviewer": "Codex-assisted internal review",
-  "reviewed_at": "2026-12-09",
-  "source_commit": "653978c6d68ef597c57049f308d3c3b4e47202f2",
+  "reviewed_at": "2026-12-10",
+  "source_commit": "19e928d8a1efe4cabe34b98f3ea6c65baaaae461",
   "source_files": {
+    "client.c": "e4309b48af3d1ebabb0edf6c9ad9de56d4fecf1f5b299ad0ae86ca0f7b4a85f1",
     "java/PredecessorPreferences.java": "7d84d513c1cbfc4dcb10b5bbecbc74889011cb2ba4453dc231175c74cde5b8b4",
-    "posix.c": "f65f72a569a609ccde1f8daea954b3e1affdfc449352f59ac81627ccbc3c3f5c",
-    "scope.ts": "aa219cdee6b894dfbcfb7933ea3878861069925c8930246d1ac72bf96b513e98",
+    "native.json": "b605757662f38d6f5db145db293fe656f888a9005be3d34f1efb87b8e94a2edb",
+    "posix.c": "4e12fb83abf180e4a74616b4484f671c59571e33df71d5d56be4b2f6cf40b1dc",
+    "scope.h": "a9612a58f240768537240bda53fd3d583727ac6a574a740963aa34dd0a5181bf",
+    "scope.ts": "5f8ca94e320ffd36e45ab77a6a301cd142ee3ae0621d57036b87a87fa8940cab",
     "service.json": "190217a8df13252aeb84bfc8d1a52705d13802e900778b06bcd2c7148706e435",
-    "web.ts": "925cb4c670b75512839467e3f312840dee182a20625828915e6762b1e526bcf5",
-    "zx-package.json": "6399fa30be73b6bad433b8a12163c17e21c5f21956109e3494fd995d80e0cbd6"
+    "web.ts": "d589f11a77b87351224fecfaef7c745b219c3fa115f00d9a0e8043973125754c",
+    "zx-package.json": "6395c18d90bc17bb63c28cc45d20c089c1f90927696cb908abbb3ca879cc353a"
   },
   "status": "reviewed-with-findings",
   "findings": [
@@ -21,12 +24,13 @@
       "status": "open",
       "title": "Storage service callers can select their own scopes",
       "files": [
+        "client.c",
         "scope.ts",
         "posix.c",
         "web.ts",
         "java/PredecessorPreferences.java"
       ],
-      "evidence": "The host wrapper captures a configured tree and folders. The raw registered service accepts a tree and folders on each call. Linux checks owner and mode when resolving a directory, Android uses the app files root, and the browser allows an origin-scoped IDBFS mount selected by the caller. These checks enforce path shape and platform ownership. The dispatcher does not bind a tree to a particular guest or link a browser status ticket to its original scope. On Android, trusted callers additionally choose the predecessor preference file and key mapping.",
+      "evidence": "The C client captures the tree and folders selected by its host. The raw service accepts these fields on each call. Linux checks owner and mode while resolving directories. Android uses the application files root and permits a trusted caller to select the predecessor preference file and key mapping. Browser callers select an origin-scoped IDBFS mount, and the dispatcher does not associate a status ticket with the scope that started its write.",
       "recommendation": "Grant embedded guests the host-mediated document client for their assigned tree. Keep access to the underlying service in trusted code."
     },
     {
@@ -60,7 +64,7 @@
         "posix.c",
         "web.ts"
       ],
-      "evidence": "Files and submissions have a 1 MiB limit and scopes can have at most 16 folders. A browser snapshot still retains every immediate matching row, and the mount and snapshot maps grow for each new name until disposal. IndexedDB loads record values before the provider validates their type and size.",
+      "evidence": "Text document reads and writes have a 1 MiB limit, and scopes can have at most 16 folders. The native path operation checks existing file type, owner, link count and permissions. The consuming native library controls the size of binary files. Browser snapshots retain every immediate matching row, and their mount and snapshot maps grow until disposal. IndexedDB loads record values before provider validation.",
       "recommendation": "Limit distinct mounts and directories at the trusted host. Measure actual directories before changing the unrestricted aggregate behavior for existing data."
     },
     {
@@ -99,13 +103,42 @@
       "evidence": "The draft measured UTF-16 code units although the receiving document provider limits UTF-8 bytes. The pushed Java source counts each UTF-8 code point and rejects unpaired surrogates. Its early code-unit cap bounds the count and keeps the integer below overflow.",
       "remediation_commit": "7ceab8b1fd2c2a66633335befa8b9ed536315ef8",
       "verification": "The x86_64 migration fixture exercised multibyte predecessor settings. The review also inspected the source-level bounds."
+    },
+    {
+      "id": "PRIVSTORE-8",
+      "severity": "medium",
+      "status": "open",
+      "title": "Native document paths require a trusted host and writer",
+      "files": [
+        "client.c",
+        "posix.c",
+        "scope.ts",
+        "web.ts"
+      ],
+      "evidence": "The native handler validates each scope and checks the final name relative to the opened directory. It permits a missing final file so a native library can create it. It resolves that directory through /proc/self/fd, returns a pathname and closes the descriptor. A later library open resolves the path again. The native path operation uses neither the document compare-and-write protocol nor its advisory lock. Predecessor mode and the browser provider reject the operation.",
+      "recommendation": "Keep the path API in trusted host code. Use the document client for guest access. Native consumers own private file creation and must coordinate with other native and text document writers."
+    },
+    {
+      "id": "PRIVSTORE-9",
+      "severity": "low",
+      "status": "fixed",
+      "title": "Lua folder bounds depended on a record property",
+      "files": [
+        "client.c",
+        "scope.h"
+      ],
+      "evidence": "The C transport previously read the TypeScript length property from a Lua table and converted its numeric value to a C count. It now uses the runtime sequence length and applies the shared 16-folder limit before copying entries.",
+      "recommendation": "Use the runtime sequence boundary when adapting Lua folder lists.",
+      "remediation_commit": "19e928d8a1efe4cabe34b98f3ea6c65baaaae461",
+      "verification": "Linux sanitizer-backed C transport and POSIX provider check e65e13f7cf5fe8a17336c01e0a29fd99bf7c exercised normal Lua and ZX scopes, native path resolution, the 16-folder limit and a 0600 text round trip."
     }
   ],
   "limitations": [
     "The review covers maintained module source and service/package metadata. It checks the operating-system and browser behavior only at those interfaces.",
     "The native private storage and migration check is supplemental evidence, run 6141cfa03734571b85efb05fd78c0a0ac7ef. Power loss, hostile same-origin scripts, and network filesystem locking were outside that check.",
     "Application migration policy, Android application backup configuration, and host guest isolation require separate review.",
-    "The Android emulator fixture covered prefer-file behavior and the absent individual file using the app files directory created by Android. It did not exercise an absent or unresolvable app files root."
+    "The Android emulator fixture covered prefer-file behavior and the absent individual file using the app files directory created by Android. It did not exercise an absent or unresolvable app files root.",
+    "Native path checks validate the current filesystem object. A later pathname open is the responsibility of the caller. Native libraries and other same-UID writers are outside the review scope."
   ],
   "quantum": {
     "classification": "local document provider",
@@ -116,7 +149,7 @@
     {
       "title": "Android app-specific files",
       "url": "https://developer.android.com/training/data-storage/app-specific",
-      "accessed_at": "2026-12-09"
+      "accessed_at": "2026-12-10"
     },
     {
       "title": "XDG Base Directory Specification",
@@ -259,6 +292,22 @@
         "zx-package.json"
       ],
       "scope": "Verified exact SDK peer pins for ziran/storage@1cb610c4ab74. The storage C port retains the typed document, account-scope and compare-and-write contracts used by this module."
+    },
+    {
+      "reviewed_at": "2026-12-10",
+      "reviewer": "Codex-assisted internal review",
+      "source_commit": "19e928d8a1efe4cabe34b98f3ea6c65baaaae461",
+      "files": [
+        "client.c",
+        "native.json",
+        "posix.c",
+        "scope.h",
+        "scope.ts",
+        "service.json",
+        "web.ts",
+        "zx-package.json"
+      ],
+      "scope": "Traced C provider discovery, conversion of Lua and ZX scopes, bounds checks, native document path handling, browser rejection and Android predecessor dispatch from the typed interface through host registration. Confirmed the inherited Java predecessor source fingerprint."
     }
   ]
 }
