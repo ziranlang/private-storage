@@ -1,5 +1,4 @@
-import { parseJson } from "ziran";
-import { service } from "ziran";
+import { native, service } from "ziran";
 import { documentClient } from "../storage/client";
 import type { ReadableDocuments, RemovableDocuments } from "../storage/client";
 
@@ -10,24 +9,24 @@ export interface FileTree {
   androidPredecessor?: { file: string; prefix: string; suffix: string };
 }
 
+type Transport = (request: string) => string | undefined;
+
 const storage = service("private-storage");
+const scopedTransport = native("private-storage.transport") as (
+  transport: Transport,
+  tree: FileTree,
+  folders: string[],
+  predecessor: boolean
+) => Transport;
 
 export function privateDocuments(
   tree: FileTree,
   folders: string[]
 ): RemovableDocuments {
-  return documentClient("", (request) => {
-    const parsed = parseJson(request);
-    return storage(JSON.stringify({ tree, folders, request: parsed.value }));
-  });
+  return documentClient("", scopedTransport(storage, tree, folders, false));
 }
 
 // The predecessor's relative files can only be read and imported by the host.
 export function predecessorDocuments(tree: FileTree): ReadableDocuments {
-  return documentClient("", (request) => {
-    const parsed = parseJson(request);
-    return storage(
-      JSON.stringify({ tree, folders: [], predecessor: true, request: parsed.value })
-    );
-  });
+  return documentClient("", scopedTransport(storage, tree, [], true));
 }

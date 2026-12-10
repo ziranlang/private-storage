@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "../host/services.h"
+#include "scope.h"
 #include "zx/json.h"
 #ifdef __ANDROID__
 #include "../host/android.h"
@@ -15,7 +16,6 @@
 
 #define FILE_LIMIT (1024u * 1024u)
 #define PATH_LIMIT 4096
-#define DIRECTORY_LIMIT 16
 
 static ZxValue field(ZxRuntime *runtime, ZxValue object, const char *key) {
   return object.type == ZX_OBJECT ? zx_get(runtime, object, zx_utf8(runtime, key))
@@ -176,12 +176,13 @@ static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int crea
 static int open_scope(ZxRuntime *runtime, ZxValue envelope, int predecessor,
                       int create) {
   ZxValue folders = field(runtime, envelope, "folders");
-  if (folders.type != ZX_ARRAY || folders.heap->length > DIRECTORY_LIMIT ||
+  if (folders.type != ZX_ARRAY ||
+      folders.heap->length > PRIVATE_STORAGE_DIRECTORY_LIMIT ||
       (predecessor && folders.heap->length)) {
     errno = EINVAL;
     return -1;
   }
-  char names[DIRECTORY_LIMIT][129];
+  char names[PRIVATE_STORAGE_DIRECTORY_LIMIT][129];
   for (size_t i = 0; i < folders.heap->length; i++) {
     if (!component(folders.heap->items[i], names[i])) {
       errno = EINVAL;
