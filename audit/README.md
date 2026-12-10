@@ -103,3 +103,13 @@ Storage now decodes Lua text before constructing a document request or scope
 hash. The TypeScript document operations and compare-and-write semantics used
 here keep the same wire format and provider ownership. All Private Storage
 provider sources matched their preceding fingerprints.
+
+The follow-up at `9d60174` reviewed the dependency on Storage `630e211`.
+Private Storage binds `storage.documentClient` for the scoped JSON service.
+Storage selects the new frame format only for `storage.localDocuments`.
+The Linux UBSan fixture exercised both dependencies through the same scoped
+provider. Its checks covered missing records, 0600 files, UTF-8 and embedded
+NUL, compare conflicts, replacement, removal, independent scopes and
+read-only predecessor files (`dd59593003368a9fca63beb05af690fc60e2`).
+The current compiler also built the ZX entry and verified its three exported
+declarations (`b55eb2757c8d92734d54205027fe5dd26d9a`).
