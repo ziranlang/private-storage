@@ -301,6 +301,7 @@ export function prepare() {
     if (
       disposed ||
       request === undefined ||
+      request.op === "documentPath" ||
       typeof root !== "string" ||
       !root.startsWith("/") ||
       !component(root.slice(1)) ||

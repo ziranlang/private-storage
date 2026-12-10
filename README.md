@@ -13,6 +13,12 @@ reject symlinks and serialize mutations with a directory lock. The separate
 read-only predecessor scope reads the startup working directory on Linux or
 the app's files directory on Android.
 
+`privateDocumentPath(tree, folders, name)` gives the host a path for a native
+document library on Linux or Android. It creates the same private directories
+on demand and checks any existing file. The library is responsible for saving
+the file with mode 0600. An unavailable or invalid path returns `undefined`,
+including in browsers.
+
 The browser uses the mount's original IndexedDB database and the IDBFS v21
 `FILE_DATA` format. It writes file and directory entries in one transaction,
 validates UTF-8 and reports write success after transaction completion. The

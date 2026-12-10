@@ -196,20 +196,46 @@ static int open_scope(ZxRuntime *runtime, ZxValue envelope, int predecessor,
   return fd;
 }
 
+static int private_file(const struct stat *metadata, int predecessor) {
+  return S_ISREG(metadata->st_mode) && metadata->st_uid == geteuid() &&
+         metadata->st_nlink == 1 && (predecessor || (metadata->st_mode & 0777) == 0600);
+}
+
 static int regular(int directory, const char *name, int predecessor) {
   int fd = openat(directory, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
   if (fd < 0) {
     return -1;
   }
   struct stat metadata;
-  if (fstat(fd, &metadata) || !S_ISREG(metadata.st_mode) ||
-      metadata.st_uid != geteuid() || metadata.st_nlink != 1 ||
-      (!predecessor && (metadata.st_mode & 0777) != 0600) || metadata.st_size < 0 ||
-      metadata.st_size > FILE_LIMIT) {
+  if (fstat(fd, &metadata) || !private_file(&metadata, predecessor) ||
+      metadata.st_size < 0 || metadata.st_size > FILE_LIMIT) {
     errno = EACCES;
     return close_with_errno(fd, -1);
   }
   return fd;
+}
+
+static ZxValue document_path(ZxRuntime *runtime, int directory, const char *name) {
+  struct stat metadata;
+  if (fstatat(directory, name, &metadata, AT_SYMLINK_NOFOLLOW) == 0) {
+    if (!private_file(&metadata, 0)) {
+      return status(runtime, 0);
+    }
+  } else if (errno != ENOENT) {
+    return status(runtime, 0);
+  }
+
+  // Resolve the same directory opened and validated by open_scope.
+  char link[64], path[PATH_LIMIT];
+  snprintf(link, sizeof link, "/proc/self/fd/%d", directory);
+  ssize_t length = readlink(link, path, sizeof path);
+  size_t name_length = strlen(name);
+  if (length <= 0 || path[0] != '/' || (size_t)length + name_length + 2 > sizeof path) {
+    return status(runtime, 0);
+  }
+  path[length++] = '/';
+  memcpy(path + length, name, name_length + 1);
+  return reply(runtime, 1, "path", zx_utf8(runtime, path));
 }
 
 static void forget(char *bytes, size_t length) {
@@ -406,16 +432,17 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
   ZxValue operation = field(runtime, request, "op");
   int predecessor = flag(field(runtime, envelope, "predecessor"));
   int ready = equal(operation, "ready"), reading = equal(operation, "read");
+  int path = equal(operation, "documentPath");
   int compare = equal(operation, "casWrite") || equal(operation, "casRemove");
   int remove = equal(operation, "remove") || equal(operation, "casRemove");
   int mutate = compare || remove || equal(operation, "write");
   char name[129];
   if ((!ready && !component(field(runtime, request, "name"), name)) ||
-      (!ready && !reading && (!mutate || predecessor))) {
+      (!ready && !reading && ((!mutate && !path) || predecessor))) {
     return status(runtime, 0);
   }
-  int directory =
-      open_scope(runtime, envelope, predecessor, mutate && (!remove || compare));
+  int directory = open_scope(runtime, envelope, predecessor,
+                             path || (mutate && (!remove || compare)));
   if (ready) {
     int ok = directory >= 0 || errno == ENOENT;
     if (directory >= 0) {
@@ -428,7 +455,9 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
                    : status(runtime, remove && !compare && errno == ENOENT);
   }
   ZxValue result;
-  if (reading) {
+  if (path) {
+    result = document_path(runtime, directory, name);
+  } else if (reading) {
     size_t length = 0;
     char *bytes = NULL;
     int read = read_text(directory, name, predecessor, &bytes, &length);
