@@ -1,6 +1,7 @@
 {
   "prepare": "zx_private_storage_prepare",
   "native": { "sources": ["posix.c"] },
+  "windows": { "sources": ["posix.c"], "libraries": ["advapi32"] },
   "android": {
     "sources": ["posix.c"],
     "java": ["java/PredecessorPreferences.java"]

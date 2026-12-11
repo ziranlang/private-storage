@@ -10,7 +10,9 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <sys/file.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -39,8 +41,13 @@ static int equal(ZxValue text, const char *literal) {
 }
 
 static int component(ZxValue value, char name[129]) {
-  return value.type == ZX_STRING &&
-         zx_private_storage_component(value.heap->text, value.heap->length, name);
+  int valid = value.type == ZX_STRING &&
+              zx_private_storage_component(value.heap->text, value.heap->length, name);
+#ifdef _WIN32
+  return valid && _stricmp(name, ".ziran-private-lock");
+#else
+  return valid;
+#endif
 }
 
 static ZxValue reply(ZxRuntime *runtime, int ok, const char *key, ZxValue value) {
@@ -60,6 +67,9 @@ static int close_with_errno(int fd, int result) {
   return result;
 }
 
+#ifdef _WIN32
+#include "windows-storage.h"
+#else
 static int child_directory(int parent, const char *name, int create, int private) {
   if (create && mkdirat(parent, name, 0700) && errno != EEXIST) {
     return -1;
@@ -161,6 +171,7 @@ static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int crea
   return close_with_errno(base, child_directory(base, name, create, 1));
 #endif
 }
+#endif
 
 static int open_scope(ZxRuntime *runtime, ZxValue envelope, int predecessor,
                       int create) {
@@ -185,6 +196,7 @@ static int open_scope(ZxRuntime *runtime, ZxValue envelope, int predecessor,
   return fd;
 }
 
+#ifndef _WIN32
 static int private_file(const struct stat *metadata, int predecessor) {
   return S_ISREG(metadata->st_mode) && metadata->st_uid == geteuid() &&
          metadata->st_nlink == 1 && (predecessor || (metadata->st_mode & 0777) == 0600);
@@ -226,6 +238,8 @@ static ZxValue document_path(ZxRuntime *runtime, int directory, const char *name
   memcpy(path + length, name, name_length + 1);
   return reply(runtime, 1, "path", zx_utf8(runtime, path));
 }
+
+#endif
 
 static void forget(char *bytes, size_t length) {
   volatile char *destination = bytes;
@@ -296,6 +310,9 @@ static int write_text(ZxRuntime *runtime, int directory, const char *name,
   for (size_t i = 0; i < sizeof random; i++) {
     snprintf(temporary + 13 + i * 2, 3, "%02x", random[i]);
   }
+#ifdef _WIN32
+  return write_windows(directory, name, temporary, bytes, length);
+#else
   int fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
   if (fd < 0) {
     return 0;
@@ -320,27 +337,12 @@ static int write_text(ZxRuntime *runtime, int directory, const char *name,
     unlinkat(directory, temporary, 0);
   }
   return ok;
+#endif
 }
 
-static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char *name,
-                                  ZxValue request, int compare, int remove) {
-  ZxValue text = field(runtime, request, "text");
-  ZxValue expected = field(runtime, request, "expected");
-  ZxValue missing = field(runtime, expected, "missing");
-  ZxValue old = field(runtime, expected, "text");
-  int absent = flag(missing);
-  if ((!remove && text.type != ZX_STRING) ||
-      (compare && !(absent ? old.type == ZX_VOID
-                           : missing.type == ZX_VOID && old.type == ZX_STRING))) {
-    return status(runtime, 0);
-  }
-  int locked;
-  do {
-    locked = flock(directory, LOCK_EX);
-  } while (locked && errno == EINTR);
-  if (locked) {
-    return status(runtime, 0);
-  }
+static ZxValue modify_locked(ZxRuntime *runtime, int directory, const char *name,
+                             ZxValue text, ZxValue old, int absent, int compare,
+                             int remove) {
   int exists;
   if (compare) {
     char *current = NULL;
@@ -370,14 +372,52 @@ static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char 
     }
   }
   if (remove) {
+#ifdef _WIN32
+    return status(runtime, !exists || remove_windows(directory, name));
+#else
     return status(runtime,
                   !exists || (!unlinkat(directory, name, 0) && !fsync(directory)));
+#endif
   }
   size_t length;
   char *bytes = zx_to_utf8_bytes(runtime, text, &length);
   int ok = write_text(runtime, directory, name, bytes, length);
   forget(bytes, length);
   return status(runtime, ok);
+}
+
+static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char *name,
+                                  ZxValue request, int compare, int remove) {
+  ZxValue text = field(runtime, request, "text");
+  ZxValue expected = field(runtime, request, "expected");
+  ZxValue missing = field(runtime, expected, "missing");
+  ZxValue old = field(runtime, expected, "text");
+  int absent = flag(missing);
+  if ((!remove && text.type != ZX_STRING) ||
+      (compare && !(absent ? old.type == ZX_VOID
+                           : missing.type == ZX_VOID && old.type == ZX_STRING))) {
+    return status(runtime, 0);
+  }
+#ifdef _WIN32
+  HANDLE lock = lock_windows(directory);
+  if (lock == INVALID_HANDLE_VALUE) {
+    return status(runtime, 0);
+  }
+#else
+  int locked;
+  do {
+    locked = flock(directory, LOCK_EX);
+  } while (locked && errno == EINTR);
+  if (locked) {
+    return status(runtime, 0);
+  }
+#endif
+  ZxValue result =
+      modify_locked(runtime, directory, name, text, old, absent, compare, remove);
+#ifdef _WIN32
+  CloseHandle(lock);
+#endif
+  return result;
 }
 
 #ifdef __ANDROID__

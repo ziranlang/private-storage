@@ -15,6 +15,6 @@
   "hosts": {
     "native": "native.json",
     "service": "service.json",
-    "include": ["posix.c", "scope.h"]
+    "include": ["posix.c", "scope.h", "windows-storage.h"]
   }
 }
