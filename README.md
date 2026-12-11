@@ -5,6 +5,10 @@ atomic UTF-8 reads, writes, removals and compare-and-write. A host can mediate
 that scope for an isolated guest. The provider accepts only ASCII names of up
 to 128 bytes and UTF-8 documents of up to 1 MiB.
 
+The ZX client assembles scoped requests and reads replies using the same
+portable document client as Storage. Filesystem operations and IndexedDB
+transactions belong to the `private-storage` service.
+
 On Linux the root is the specified directory under the user's XDG data home.
 A registered environment override can select an existing private root. On
 Android the root is the app's existing files directory. Subdirectories are

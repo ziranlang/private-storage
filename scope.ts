@@ -1,4 +1,5 @@
-import { native, service } from "ziran";
+import { service } from "ziran";
+import { zx_private_transport, zx_private_document_path } from "./client.c";
 import { documentClient } from "../storage/client";
 import type { ReadableDocuments, RemovableDocuments } from "../storage/client";
 
@@ -12,18 +13,12 @@ export interface FileTree {
 type Transport = (request: string) => string | undefined;
 
 const storage = service("private-storage");
-const scopedTransport = native("private-storage.transport") as (
+const scopedTransport = zx_private_transport as (
   transport: Transport,
   tree: FileTree,
   folders: string[],
   predecessor: boolean
 ) => Transport;
-const documentPath = native("private-storage.documentPath") as (
-  transport: Transport,
-  tree: FileTree,
-  folders: string[],
-  name: string
-) => string | undefined;
 
 export function privateDocuments(
   tree: FileTree,
@@ -38,7 +33,7 @@ export function privateDocumentPath(
   folders: string[],
   name: string
 ): string | undefined {
-  return documentPath(storage, tree, folders, name);
+  return zx_private_document_path(storage, tree, folders, name) as string | undefined;
 }
 
 // The predecessor's relative files can only be read and imported by the host.

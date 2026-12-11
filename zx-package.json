@@ -9,11 +9,10 @@
     }
   },
   "dependencies": {
-    "ziran/storage": "184096bc7005d13360abf808d00c60defdade56f",
-    "ziran/host": "769588508ceb7348a469175133ec5fc1bda74b0a"
+    "ziran/storage": "c6fa534d387423f9293a49a84ca7276404f3f37c",
+    "ziran/host": "e57f8eab328a2a61b244deef35ed7f96610405d7"
   },
   "hosts": {
-    "native": "native.json",
     "service": "service.json",
     "include": ["posix.c", "scope.h", "windows-storage.h"]
   }
