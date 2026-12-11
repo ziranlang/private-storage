@@ -14,7 +14,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define FILE_LIMIT (1024u * 1024u)
+#define FILE_LIMIT PRIVATE_STORAGE_FILE_LIMIT
 #define PATH_LIMIT 4096
 
 static ZxValue field(ZxRuntime *runtime, ZxValue object, const char *key) {
@@ -39,19 +39,8 @@ static int equal(ZxValue text, const char *literal) {
 }
 
 static int component(ZxValue value, char name[129]) {
-  if (value.type != ZX_STRING || !value.heap->length || value.heap->length > 128) {
-    return 0;
-  }
-  for (size_t i = 0; i < value.heap->length; i++) {
-    unsigned c = value.heap->text[i];
-    if (!(c == '.' || c == '-' || c == '_' || (c >= 'a' && c <= 'z') ||
-          (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) {
-      return 0;
-    }
-    name[i] = (char)c;
-  }
-  name[value.heap->length] = 0;
-  return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
+  return value.type == ZX_STRING &&
+         zx_private_storage_component(value.heap->text, value.heap->length, name);
 }
 
 static ZxValue reply(ZxRuntime *runtime, int ok, const char *key, ZxValue value) {

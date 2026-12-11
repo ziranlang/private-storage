@@ -5,5 +5,9 @@
     "sources": ["posix.c"],
     "java": ["java/PredecessorPreferences.java"]
   },
-  "web": "web.ts"
+  "web": {
+    "sources": ["web.c"],
+    "adapter": "web-adapter.js",
+    "register": "zx_private_storage_web_register"
+  }
 }

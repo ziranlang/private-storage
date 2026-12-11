@@ -15,6 +15,6 @@
   "hosts": {
     "native": "native.json",
     "service": "service.json",
-    "include": ["posix.c", "scope.h", "web.ts"]
+    "include": ["posix.c", "scope.h"]
   }
 }
