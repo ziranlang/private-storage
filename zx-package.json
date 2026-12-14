@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "ziran/private-storage",
+  "license": "BSD-3-Clause",
   "description": "Private documents that only the app can read and write.",
   "entries": {
     "scope": {
@@ -15,5 +16,6 @@
   "hosts": {
     "service": "service.json",
     "include": ["posix.c", "scope.h", "windows-storage.h"]
-  }
+  },
+  "assets": ["LICENSE"]
 }
