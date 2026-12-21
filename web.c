@@ -1,6 +1,6 @@
 #include "platform/web/service.h"
 #include "scope.h"
-#include "zx/json.h"
+#include "../json/host.h"
 
 #include <emscripten.h>
 #include <inttypes.h>
@@ -639,6 +639,16 @@ static ZxValue dispatch(ZxRuntime *r, ZxValue value) {
   return failed(r);
 }
 
+/* Replies are raw JSON data. A value with no RFC 8259 form is a defect in
+ * this provider: fail with its name instead of dropping it. */
+static ZxValue private_storage_wire(ZxRuntime *r, ZxValue data) {
+  ZiranJsonHostResult written = ziran_json_host_write(r, data);
+  if (written.error) {
+    zx_error("private-storage JSON data: %s", written.error);
+  }
+  return written.value;
+}
+
 static ptrdiff_t call(void *state, ptrdiff_t length, const uint16_t **result) {
   (void)state;
   static const uint16_t refused[] = {'{', '"', 'o', 'k', '"', ':',
@@ -656,9 +666,10 @@ static ptrdiff_t call(void *state, ptrdiff_t length, const uint16_t **result) {
     zx_web_request_units(0, size, store.request);
   }
   ZxRuntime codec = {0};
-  ZxValue parsed = zx_json_parse(&codec, zx_string(&codec, store.request, size), 1);
-  ZxValue reply = dispatch(&codec, field(parsed, "value"));
-  ZxValue text = zx_json_stringify(&codec, reply);
+  ZxValue request =
+      ziran_json_host_read(&codec, zx_string(&codec, store.request, size)).value;
+  ZxValue reply = dispatch(&codec, request);
+  ZxValue text = private_storage_wire(&codec, reply);
   size = text.heap->length;
   if (size > store.response_capacity) {
     store.response = resize(store.response, size, sizeof *store.response);

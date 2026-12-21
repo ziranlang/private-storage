@@ -1,7 +1,7 @@
 #define _GNU_SOURCE
 #include "../host/services.h"
 #include "scope.h"
-#include "zx/json.h"
+#include "../json/host.h"
 #ifdef __ANDROID__
 #include "../host/android.h"
 #endif
@@ -50,10 +50,20 @@ static int component(ZxValue value, char name[129]) {
 #endif
 }
 
+/* Replies are raw JSON data. A value with no RFC 8259 form is a defect in
+ * this provider: fail with its name instead of dropping it. */
+static ZxValue private_storage_wire(ZxRuntime *r, ZxValue data) {
+  ZiranJsonHostResult written = ziran_json_host_write(r, data);
+  if (written.error) {
+    zx_error("private-storage JSON data: %s", written.error);
+  }
+  return written.value;
+}
+
 static ZxValue reply(ZxRuntime *runtime, int ok, const char *key, ZxValue value) {
   ZxValue keys[] = {zx_utf8(runtime, "ok"), zx_utf8(runtime, key ? key : "")};
   ZxValue values[] = {zx_boolean(ok), value};
-  return zx_json_stringify(runtime, zx_object(runtime, keys, values, key ? 2 : 1));
+  return private_storage_wire(runtime, zx_object(runtime, keys, values, key ? 2 : 1));
 }
 
 static ZxValue status(ZxRuntime *runtime, int ok) {
@@ -296,7 +306,7 @@ static ZxValue read_reply(ZxRuntime *runtime, int result, const char *bytes,
   ZxValue keys[] = {zx_utf8(runtime, "ok"), zx_utf8(runtime, "missing"),
                     zx_utf8(runtime, "text")};
   ZxValue values[] = {zx_boolean(1), zx_boolean(!result), text};
-  return zx_json_stringify(runtime, zx_object(runtime, keys, values, 3));
+  return private_storage_wire(runtime, zx_object(runtime, keys, values, 3));
 }
 
 static int write_text(ZxRuntime *runtime, int directory, const char *name,
@@ -442,7 +452,7 @@ static ZxValue read_preference(ZxRuntime *runtime, ZxJavaService *service,
   ZxValue keys[] = {zx_utf8(runtime, "file"), zx_utf8(runtime, "key")};
   ZxValue values[] = {zx_utf8(runtime, file),
                       zx_utf8_bytes(runtime, name + head, length - head - tail)};
-  ZxValue request = zx_json_stringify(runtime, zx_object(runtime, keys, values, 2));
+  ZxValue request = private_storage_wire(runtime, zx_object(runtime, keys, values, 2));
   ZxValue reply = zx_java_call(runtime, service, request);
   return reply.type == ZX_STRING ? reply : status(runtime, 0);
 }
@@ -452,11 +462,11 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
 #ifndef __ANDROID__
   (void)context;
 #endif
-  ZxValue parsed = zx_json_parse(runtime, input, 1);
-  if (!flag(field(runtime, parsed, "ok"))) {
+  ZiranJsonHostResult parsed = ziran_json_host_read(runtime, input);
+  if (parsed.error) {
     return status(runtime, 0);
   }
-  ZxValue envelope = field(runtime, parsed, "value");
+  ZxValue envelope = parsed.value;
   ZxValue request = field(runtime, envelope, "request");
   ZxValue operation = field(runtime, request, "op");
   int predecessor = flag(field(runtime, envelope, "predecessor"));
