@@ -80,11 +80,19 @@ static int close_with_errno(int fd, int result) {
 #ifdef _WIN32
 #include "windows-storage.h"
 #else
-static int child_directory(int parent, const char *name, int create, int private) {
+/* A folder on the way is only passed: the user may not be allowed to list it. */
+#ifdef O_PATH
+#define PASS O_PATH
+#else
+#define PASS O_RDONLY
+#endif
+
+static int child_directory(int parent, const char *name, int create, int private,
+                           int access) {
   if (create && mkdirat(parent, name, 0700) && errno != EEXIST) {
     return -1;
   }
-  int fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+  int fd = openat(parent, name, access | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
   if (fd < 0) {
     return -1;
   }
@@ -105,7 +113,7 @@ static int absolute_directory(const char *path, int create, int private) {
   }
   char copy[PATH_LIMIT];
   strcpy(copy, path);
-  int fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  int fd = open("/", PASS | O_DIRECTORY | O_CLOEXEC);
   if (fd < 0) {
     return -1;
   }
@@ -121,7 +129,8 @@ static int absolute_directory(const char *path, int create, int private) {
       errno = EINVAL;
       return close_with_errno(fd, -1);
     }
-    int child = child_directory(fd, name, create, private && !next);
+    int child =
+        child_directory(fd, name, create, private && !next, next ? PASS : O_RDONLY);
     close_with_errno(fd, child);
     if (child < 0) {
       return -1;
@@ -178,7 +187,7 @@ static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int crea
   if (base < 0) {
     return -1;
   }
-  return close_with_errno(base, child_directory(base, name, create, 1));
+  return close_with_errno(base, child_directory(base, name, create, 1, O_RDONLY));
 #endif
 }
 #endif
@@ -201,7 +210,7 @@ static int open_scope(ZxRuntime *runtime, ZxValue envelope, int predecessor,
   }
   int fd = tree_root(runtime, field(runtime, envelope, "tree"), predecessor, create);
   for (size_t i = 0; fd >= 0 && i < folders.heap->length; i++) {
-    fd = close_with_errno(fd, child_directory(fd, names[i], create, 1));
+    fd = close_with_errno(fd, child_directory(fd, names[i], create, 1, O_RDONLY));
   }
   return fd;
 }
