@@ -40,6 +40,29 @@ public final class RecordingFiles {
         return (String) value;
     }
 
+    // Validate the entire chunk before opening a potentially truncating stream.
+    private static byte[] binary(JSONObject request) throws JSONException {
+        Object value = request.get("hex");
+        if (!(value instanceof String)) {
+            throw new IllegalArgumentException("Expected hex string");
+        }
+        String hex = (String) value;
+        if (hex.length() > 8192 || hex.length() % 2 != 0) {
+            throw new IllegalArgumentException("Invalid binary chunk size");
+        }
+        byte[] bytes = new byte[hex.length() / 2];
+        String digits = "0123456789abcdef";
+        for (int i = 0; i < bytes.length; i++) {
+            int high = digits.indexOf(hex.charAt(2 * i));
+            int low = digits.indexOf(hex.charAt(2 * i + 1));
+            if (high < 0 || low < 0) {
+                throw new IllegalArgumentException("Expected lowercase hex");
+            }
+            bytes[i] = (byte) (high * 16 + low);
+        }
+        return bytes;
+    }
+
     private static long position(JSONObject request, String key) throws JSONException {
         Object value = request.get(key);
         if (!(value instanceof Integer || value instanceof Long)
@@ -105,9 +128,13 @@ public final class RecordingFiles {
                 return file.renameTo(target);
             case "write":
             case "append":
-                byte[] bytes = string(request, "text").getBytes(StandardCharsets.UTF_8);
+            case "writeBytes":
+            case "appendBytes":
+                byte[] bytes = op.endsWith("Bytes")
+                    ? binary(request)
+                    : string(request, "text").getBytes(StandardCharsets.UTF_8);
                 try (FileOutputStream output =
-                         new FileOutputStream(file, op.equals("append"))) {
+                         new FileOutputStream(file, op.startsWith("append"))) {
                     output.write(bytes);
                 }
                 return true;

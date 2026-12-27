@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Store and repair Android recording logs in the app’s private no-backup directory.
+- Write binary recordings and repair Android logs in the app’s private no-backup directory.
 
 - Read and edit Android preferences and resolve private database paths.
 

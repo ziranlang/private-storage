@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.system.Os;
 import java.io.File;
+import java.io.RandomAccessFile;
 import java.util.Arrays;
 import java.util.HashSet;
 import org.json.JSONArray;
@@ -55,6 +56,39 @@ public final class PreferencesProbe extends Instrumentation {
             request + " returned " + result);
     }
 
+    private static void binary(RecordingFiles files, File root) throws Exception {
+        String path = "probe/night/bytes";
+        byte[] expected = new byte[4098];
+        StringBuilder chunk = new StringBuilder(8192);
+        for (int i = 0; i < 4096; i++) {
+            expected[i] = (byte) i;
+            chunk.append(Character.forDigit((i >> 4) & 15, 16));
+            chunk.append(Character.forDigit(i & 15, 16));
+        }
+        expected[4096] = (byte) 0x80;
+        expected[4097] = (byte) 0xff;
+        recording(files, "writeBytes", path, true, "hex", chunk.toString());
+        recording(files, "appendBytes", path, true, "hex", "80ff");
+        recording(files, "appendBytes", path, true, "hex", "");
+        for (String op : new String[] {"writeBytes", "appendBytes"}) {
+            for (Object bad :
+                new Object[] {"0", "00g0", "FF", "００", 42, chunk + "00"}) {
+                recording(files, op, path, null, "hex", bad);
+            }
+            recording(files, op, "", null, "hex", "00");
+            recording(files, op, "../outside", null, "hex", "00");
+        }
+        try (RandomAccessFile input = new RandomAccessFile(new File(root, path), "r")) {
+            byte[] actual = new byte[expected.length];
+            input.readFully(actual);
+            require(Arrays.equals(expected, actual) && input.read() == -1,
+                "binary bytes changed");
+        }
+        recording(files, "writeBytes", path, true, "hex", "");
+        recording(files, "length", path, 0);
+        recording(files, "delete", path, true);
+    }
+
     private static void recordings(Context context) throws Exception {
         RecordingFiles files = new RecordingFiles(context);
         File root = context.getNoBackupFilesDir();
@@ -63,6 +97,7 @@ public final class PreferencesProbe extends Instrumentation {
         recording(files, "isDirectory", "", true);
         recording(files, "mkdirs", "probe/night", true);
         recording(files, "mkdirs", "probe/night", false);
+        binary(files, root);
         recording(files, "open", path, null, "mode", "r");
         recording(files, "open", path, null, "mode", "rws");
         recording(files, "exists", path, false);
@@ -94,6 +129,8 @@ public final class PreferencesProbe extends Instrumentation {
         recording(files, "rename", path, null, "to", "");
         File link = new File(root, "probe/link");
         Os.symlink(new File(root, "probe/night").getPath(), link.getPath());
+        recording(files, "writeBytes", "probe/link/log", null, "hex", "00");
+        recording(files, "appendBytes", "probe/link/log", null, "hex", "00");
         recording(files, "write", "probe/link/log", null, "text", "bad");
         recording(files, "rename", path, null, "to", "probe/link/moved");
         require(link.delete(), "unlink");

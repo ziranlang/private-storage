@@ -40,6 +40,10 @@ Traversal, empty components, symlinks and linked regular files are rejected.
   `isDirectory`, `mkdirs`, `delete` and `rename` (relative `to`) return Java
   File booleans. `list` returns names or null. `length` returns bytes.
 - `write` and `append` take UTF-8 `text`. `read` returns the UTF-8 content.
+- `writeBytes` and `appendBytes` take `hex` with two lowercase ASCII hex digits
+  per byte, up to 4096 bytes per call. `writeBytes` creates or truncates even
+  for an empty string. Send subsequent chunks with `appendBytes`. Invalid
+  chunks fail before the file opens. Each successful call returns `value:true`.
 - `open` checks `mode` (`r` or `rw`) and closes the file immediately.
   `readByte` takes a byte `offset` and returns 0–255 or -1 at EOF.
   `setLength` takes a byte `length`. Successful writes, opens and resizes
