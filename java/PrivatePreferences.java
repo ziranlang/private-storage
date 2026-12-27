@@ -169,10 +169,18 @@ public final class PrivatePreferences {
             if (envelope.length() != 1)
                 return FAILURE;
             JSONObject request = envelope.getJSONObject("preferences");
+            Object op = request.get("op");
+            if ("packageName".equals(op)) {
+                if (request.length() != 1)
+                    return FAILURE;
+                return new JSONObject()
+                    .put("ok", true)
+                    .put("packageName", application.getPackageName())
+                    .toString();
+            }
             if (!Integer.valueOf(Context.MODE_PRIVATE).equals(request.get("mode")))
                 return FAILURE;
             String file = name(request.get("file"));
-            Object op = request.get("op");
             if ("databasePath".equals(op) && request.length() == 3)
                 return databasePath(file);
             SharedPreferences preferences =

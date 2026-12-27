@@ -57,7 +57,9 @@ exercises these operations and path checks inside its own Android sandbox.
 ## Android settings and database paths
 
 The application can call `private-storage` with a single `preferences` object.
-The object requires `file` (one ASCII component), `mode` (0 for `MODE_PRIVATE`)
+`{"preferences":{"op":"packageName"}}` returns the installed application’s
+`Context.getPackageName()` in `packageName` and rejects any other fields.
+File operations require `file` (one ASCII component), `mode` (0 for `MODE_PRIVATE`)
 and `op`. No package name or directory is accepted. Scoped document clients
 cannot send these operations through their `request` field. Predecessor imports
 continue to use their separate read-only provider.

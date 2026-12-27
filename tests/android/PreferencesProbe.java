@@ -196,6 +196,12 @@ public final class PreferencesProbe extends Instrumentation {
             snapshot.getJSONObject("count").put("value", "2147483648");
             call(provider, commit, false);
             require(direct.getInt("count", 0) == 7, "overflow");
+            JSONObject identity = new JSONObject().put("op", "packageName");
+            require(context.getPackageName().equals(
+                        call(provider, identity, true).getString("packageName")),
+                "installed application package");
+            call(provider, identity.put("packageName", "another.app"), false);
+            call(provider, request("packageName"), false);
             File db = context.getDatabasePath("probe.db");
             JSONObject lookup = request("databasePath").put("file", db.getName());
             JSONObject path = call(provider, lookup, true);
