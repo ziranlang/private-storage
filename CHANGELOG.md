@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Store and repair Android recording logs in the app’s private no-backup directory.
+
 - Read and edit Android preferences and resolve private database paths.
 
 - Read and write service JSON with the raw `ziran/json` host codec instead of

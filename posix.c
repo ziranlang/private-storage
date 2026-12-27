@@ -443,10 +443,12 @@ static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char 
 typedef struct {
   ZxJavaService *predecessor;
   ZxJavaService *preferences;
+  ZxJavaService *recording;
 } AndroidStorage;
 
 static void dispose_android_storage(void *context) {
   AndroidStorage *storage = context;
+  zx_java_dispose(storage->recording);
   zx_java_dispose(storage->preferences);
   zx_java_dispose(storage->predecessor);
   free(storage);
@@ -490,6 +492,16 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
   ZxValue envelope = parsed.value;
 #ifdef __ANDROID__
   AndroidStorage *storage = context;
+  if (field(runtime, envelope, "recording").type != ZX_VOID) {
+    if (envelope.heap->length == 1) {
+      ZxValue result = zx_java_call(runtime, storage->recording, input);
+      if (result.type == ZX_STRING) {
+        return result;
+      }
+    }
+    return reply(runtime, 0, "error",
+                 zx_utf8(runtime, "Invalid recording request or unavailable provider"));
+  }
   // Scoped transports always wrap their operation in request. Never unwrap a
   // preference command from one, even if its predecessor flag is false.
   if (field(runtime, envelope, "preferences").type != ZX_VOID) {
@@ -556,6 +568,7 @@ void zx_private_storage_prepare(ZxRuntime *runtime, void *platform) {
   }
   storage->predecessor =
       zx_java_service(platform, "com/ziran/modules/PredecessorPreferences");
+  storage->recording = zx_java_service(platform, "com/ziran/modules/RecordingFiles");
   storage->preferences =
       zx_java_service(platform, "com/ziran/modules/PrivatePreferences");
   zx_register_service(runtime, "private-storage", call, storage,

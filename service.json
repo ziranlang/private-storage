@@ -4,7 +4,7 @@
   "windows": { "sources": ["posix.c"], "libraries": ["advapi32"] },
   "android": {
     "sources": ["posix.c"],
-    "java": ["java/PredecessorPreferences.java", "java/PrivatePreferences.java"]
+    "java": ["java/PredecessorPreferences.java", "java/PrivatePreferences.java", "java/RecordingFiles.java"]
   },
   "web": {
     "sources": ["web.c"],

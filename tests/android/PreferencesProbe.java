@@ -39,6 +39,75 @@ public final class PreferencesProbe extends Instrumentation {
         return result;
     }
 
+    private static void recording(RecordingFiles provider, String op, String path,
+        Object expected, Object... fields) throws Exception {
+        JSONObject request = new JSONObject().put("op", op).put("path", path);
+        for (int i = 0; i < fields.length; i += 2)
+            request.put((String) fields[i], fields[i + 1]);
+        JSONObject result = new JSONObject(
+            provider.call(new JSONObject().put("recording", request).toString()));
+        if (expected == null) {
+            require(!result.getBoolean("ok") && !result.getString("error").isEmpty(),
+                "expected rejection " + request);
+            return;
+        }
+        require(result.getBoolean("ok") && expected.equals(result.get("value")),
+            request + " returned " + result);
+    }
+
+    private static void recordings(Context context) throws Exception {
+        RecordingFiles files = new RecordingFiles(context);
+        File root = context.getNoBackupFilesDir();
+        String path = "probe/night/log";
+        recording(files, "root", "", root.getAbsolutePath());
+        recording(files, "isDirectory", "", true);
+        recording(files, "mkdirs", "probe/night", true);
+        recording(files, "mkdirs", "probe/night", false);
+        recording(files, "open", path, null, "mode", "r");
+        recording(files, "open", path, null, "mode", "rws");
+        recording(files, "exists", path, false);
+        recording(files, "open", path, true, "mode", "rw");
+        recording(files, "exists", path, true);
+        recording(files, "write", path, true, "text", "old");
+        recording(files, "write", path, true, "text", "é");
+        recording(files, "append", path, true, "text", "🌙\n");
+        recording(files, "open", path, true, "mode", "r");
+        recording(files, "read", path, "é🌙\n");
+        recording(files, "length", path, 7);
+        recording(files, "readByte", path, 195, "offset", 0);
+        recording(files, "readByte", path, -1, "offset", 7);
+        recording(files, "readByte", path, null, "offset", -1);
+        recording(files, "setLength", path, null, "length", 1.5);
+        recording(files, "setLength", path, true, "length", 2);
+        recording(files, "read", path, "é");
+        recording(files, "list", path, JSONObject.NULL);
+        JSONObject listing = new JSONObject(
+            files.call("{\"recording\":{\"op\":\"list\",\"path\":\"probe/night\"}}"));
+        require(
+            listing.getJSONArray("value").toString().equals("[\"log\"]"), "list names");
+        for (String bad : new String[] {"/abs", "../outside", "probe/./night",
+                 "probe//night", "probe/", "a\\b", "a\0b"}) {
+            recording(files, "exists", bad, null);
+            recording(files, "rename", path, null, "to", bad);
+        }
+        recording(files, "delete", "", null);
+        recording(files, "rename", path, null, "to", "");
+        File link = new File(root, "probe/link");
+        Os.symlink(new File(root, "probe/night").getPath(), link.getPath());
+        recording(files, "write", "probe/link/log", null, "text", "bad");
+        recording(files, "rename", path, null, "to", "probe/link/moved");
+        require(link.delete(), "unlink");
+        Os.symlink(new File(root, "missing").getPath(), link.getPath());
+        recording(files, "open", "probe/link", null, "mode", "rw");
+        require(link.delete(), "unlink dangling");
+        recording(files, "rename", path, true, "to", "probe/saved");
+        recording(files, "read", "probe/saved", "é");
+        recording(files, "delete", "probe/saved", true);
+        recording(files, "delete", "probe/night", true);
+        recording(files, "delete", "probe", true);
+        files.close();
+    }
+
     @Override
     public void onStart() {
         Context context = getTargetContext();
@@ -48,6 +117,7 @@ public final class PreferencesProbe extends Instrumentation {
             require("org.ziranlang.privatepreferences.test".equals(
                         context.getPackageName()),
                 "scope");
+            recordings(context);
             PrivatePreferences provider = new PrivatePreferences(context);
             SharedPreferences direct =
                 context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -149,7 +219,7 @@ public final class PreferencesProbe extends Instrumentation {
                 true);
             require(direct.getAll().isEmpty(), "clear only");
             provider.close();
-            result.putString("stream", "PASS PrivatePreferences\n");
+            result.putString("stream", "PASS PrivatePreferences RecordingFiles\n");
             code = Activity.RESULT_OK;
         } catch (Exception | AssertionError failure) {
             result.putString("stream", failure.toString());

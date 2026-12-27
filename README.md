@@ -28,6 +28,28 @@ The browser uses the mount's original IndexedDB database and the IDBFS v21
 validates UTF-8 and reports write success after transaction completion. The
 format is documented in the [Emscripten IDBFS source](https://raw.githubusercontent.com/emscripten-core/emscripten/3.1.56/src/library_idbfs.js).
 
+## Android recording files
+
+Send `{"recording":{"op":"append","path":"night/log","text":"42\n"}}` to
+`private-storage`. Replies are `{"ok":true,"value":...}` or
+`{"ok":false,"error":"..."}`. Paths use slash-separated relative names under
+`Context.getNoBackupFilesDir()`. Only the empty string denotes the root.
+Traversal, empty components, symlinks and linked regular files are rejected.
+
+- `root` returns the absolute directory for the empty path. `exists`,
+  `isDirectory`, `mkdirs`, `delete` and `rename` (relative `to`) return Java
+  File booleans. `list` returns names or null. `length` returns bytes.
+- `write` and `append` take UTF-8 `text`. `read` returns the UTF-8 content.
+- `open` checks `mode` (`r` or `rw`) and closes the file immediately.
+  `readByte` takes a byte `offset` and returns 0–255 or -1 at EOF.
+  `setLength` takes a byte `length`. Successful writes, opens and resizes
+  return true.
+
+The existing C99 document store uses a different root and document semantics.
+Recording files reuse its JSON and JNI transport with Android API 35 SDK
+`Os.lstat`, `File` and `RandomAccessFile` for host I/O. The standalone probe
+exercises these operations and path checks inside its own Android sandbox.
+
 ## Android settings and database paths
 
 The application can call `private-storage` with a single `preferences` object.

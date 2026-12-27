@@ -7,7 +7,7 @@ classes=$(mktemp -d "${TMPDIR:-/tmp}/private-preferences.XXXXXXXX")
 trap 'rm -rf "$classes"' EXIT
 javac -J-XX:ActiveProcessorCount=1 -J-Xmx128m --release 11 -encoding UTF-8 \
   -classpath "$sdk/platforms/android-35/android.jar" -d "$classes" \
-  java/PredecessorPreferences.java java/PrivatePreferences.java tests/android/PreferencesProbe.java
+  java/PredecessorPreferences.java java/PrivatePreferences.java java/RecordingFiles.java tests/android/PreferencesProbe.java
 
 if [ "${1:-}" = --apk ]; then
   tools="$sdk/build-tools/35.0.0"
