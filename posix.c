@@ -440,6 +440,18 @@ static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char 
 }
 
 #ifdef __ANDROID__
+typedef struct {
+  ZxJavaService *predecessor;
+  ZxJavaService *preferences;
+} AndroidStorage;
+
+static void dispose_android_storage(void *context) {
+  AndroidStorage *storage = context;
+  zx_java_dispose(storage->preferences);
+  zx_java_dispose(storage->predecessor);
+  free(storage);
+}
+
 static ZxValue read_preference(ZxRuntime *runtime, ZxJavaService *service,
                                ZxValue envelope, const char *name) {
   ZxValue tree = field(runtime, envelope, "tree");
@@ -476,6 +488,18 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
     return status(runtime, 0);
   }
   ZxValue envelope = parsed.value;
+#ifdef __ANDROID__
+  AndroidStorage *storage = context;
+  // Scoped transports always wrap their operation in request. Never unwrap a
+  // preference command from one, even if its predecessor flag is false.
+  if (field(runtime, envelope, "preferences").type != ZX_VOID) {
+    if (envelope.heap->length != 1) {
+      return status(runtime, 0);
+    }
+    ZxValue result = zx_java_call(runtime, storage->preferences, input);
+    return result.type == ZX_STRING ? result : status(runtime, 0);
+  }
+#endif
   ZxValue request = field(runtime, envelope, "request");
   ZxValue operation = field(runtime, request, "op");
   int predecessor = flag(field(runtime, envelope, "predecessor"));
@@ -512,7 +536,7 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
 #ifdef __ANDROID__
     if (read == 0 && predecessor) {
       close(directory);
-      return read_preference(runtime, context, envelope, name);
+      return read_preference(runtime, storage->predecessor, envelope, name);
     }
 #endif
     result = read_reply(runtime, read, bytes, length);
@@ -526,10 +550,16 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
 
 void zx_private_storage_prepare(ZxRuntime *runtime, void *platform) {
 #ifdef __ANDROID__
-  zx_register_service(
-      runtime, "private-storage", call,
-      zx_java_service(platform, "com/ziran/modules/PredecessorPreferences"),
-      zx_java_dispose);
+  AndroidStorage *storage = malloc(sizeof(*storage));
+  if (!storage) {
+    zx_error("cannot allocate Android private storage");
+  }
+  storage->predecessor =
+      zx_java_service(platform, "com/ziran/modules/PredecessorPreferences");
+  storage->preferences =
+      zx_java_service(platform, "com/ziran/modules/PrivatePreferences");
+  zx_register_service(runtime, "private-storage", call, storage,
+                      dispose_android_storage);
 #else
   (void)platform;
   zx_register_service(runtime, "private-storage", call, NULL, NULL);

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.ziranlang.privatepreferences.test">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+    <application android:allowBackup="false" />
+    <instrumentation android:name="com.ziran.modules.PreferencesProbe"
+        android:targetPackage="org.ziranlang.privatepreferences.test" />
+</manifest>

@@ -27,3 +27,31 @@ The browser uses the mount's original IndexedDB database and the IDBFS v21
 `FILE_DATA` format. It writes file and directory entries in one transaction,
 validates UTF-8 and reports write success after transaction completion. The
 format is documented in the [Emscripten IDBFS source](https://raw.githubusercontent.com/emscripten-core/emscripten/3.1.56/src/library_idbfs.js).
+
+## Android settings and database paths
+
+The application can call `private-storage` with a single `preferences` object.
+The object requires `file` (one ASCII component), `mode` (0 for `MODE_PRIVATE`)
+and `op`. No package name or directory is accepted. Scoped document clients
+cannot send these operations through their `request` field. Predecessor imports
+continue to use their separate read-only provider.
+
+- `all` returns `{ok:true,values}` from `SharedPreferences.getAll()`.
+- `apply` and `commit` take `clear` (boolean) and `values` (object). Strings,
+  booleans and arrays of strings represent strings, booleans and string sets.
+  Numbers use `{type:"int"|"long"|"float",value:string}` in both directions
+  to preserve type and precision. A null edit removes a key. The editor publishes
+  the batch once. `apply` returns `{ok:true}` after the in-memory update and
+  `commit` also returns `committed`, Android's persistent write result.
+- `databasePath` returns `{ok:true,parent,name}` for `Context.getDatabasePath`
+  inside the application's database directory. It rejects linked database files.
+
+Invalid requests return `{ok:false}`. File names and keys use 1–128 ASCII
+letters, digits, dots, underscores or hyphens, excluding `.` and `..`. Messages
+are bounded to 1 MiB. This provider uses the Android SDK directly. The reference
+implementations reviewed were AOSP API 36.1 `ContextImpl` and
+`SharedPreferencesImpl` (Apache 2.0). Existing private-storage C99 routing and
+JNI transport handle the service boundary. No Android storage code is copied.
+
+Run `tests/android/check.sh` to compile the provider and instrumentation against
+Android API 35. The standalone test manifest targets only its own test package.
