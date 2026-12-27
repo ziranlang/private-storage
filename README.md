@@ -45,6 +45,8 @@ Traversal, empty components, symlinks and linked regular files are rejected.
   for an empty string. Send subsequent chunks with `appendBytes`. Invalid
   chunks fail before the file opens. Each successful call returns `value:true`.
 - `open` checks `mode` (`r` or `rw`) and closes the file immediately.
+  `readBytes` reads up to `length` bytes (0–8192) from a nonnegative `offset`.
+  It returns lowercase hexadecimal, with an empty string at EOF or for zero length.
   `readByte` takes a byte `offset` and returns 0–255 or -1 at EOF.
   `setLength` takes a byte `length`. Successful writes, opens and resizes
   return true.

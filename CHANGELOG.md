@@ -4,7 +4,7 @@
 
 - Read the installed Android application’s package name for explicit intents.
 
-- Write binary recordings and repair Android logs in the app’s private no-backup directory.
+- Read binary recordings in bounded blocks, write clips and repair Android logs in the app’s private no-backup directory.
 
 - Read and edit Android preferences and resolve private database paths.
 

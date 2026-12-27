@@ -155,6 +155,24 @@ public final class RecordingFiles {
                 try (RandomAccessFile handle = new RandomAccessFile(file, mode)) {
                     return true;
                 }
+            case "readBytes":
+                long requested = position(request, "length");
+                if (requested > 8192)
+                    throw new IOException("Recording read exceeds 8192 bytes");
+                try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+                    input.seek(position(request, "offset"));
+                    byte[] block = new byte[(int) requested];
+                    int n = input.read(block);
+                    if (n <= 0)
+                        return "";
+                    String digits = "0123456789abcdef";
+                    char[] hex = new char[n * 2];
+                    for (int i = 0; i < n; i++) {
+                        hex[2 * i] = digits.charAt((block[i] & 255) >>> 4);
+                        hex[2 * i + 1] = digits.charAt(block[i] & 15);
+                    }
+                    return new String(hex);
+                }
             case "readByte":
                 try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
                     input.seek(position(request, "offset"));

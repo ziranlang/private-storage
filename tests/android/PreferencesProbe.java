@@ -109,6 +109,13 @@ public final class PreferencesProbe extends Instrumentation {
         recording(files, "open", path, true, "mode", "r");
         recording(files, "read", path, "é🌙\n");
         recording(files, "length", path, 7);
+        recording(files, "readBytes", path, "c3a9", "offset", 0, "length", 2);
+        recording(files, "readBytes", path, "f09f8c990a", "offset", 2, "length", 8192);
+        recording(files, "readBytes", path, "", "offset", 7, "length", 1);
+        recording(files, "readBytes", path, "", "offset", 0, "length", 0);
+        recording(files, "readBytes", path, null, "offset", -1, "length", 1);
+        recording(files, "readBytes", path, null, "offset", 0, "length", -1);
+        recording(files, "readBytes", path, null, "offset", 0, "length", 8193);
         recording(files, "readByte", path, 195, "offset", 0);
         recording(files, "readByte", path, -1, "offset", 7);
         recording(files, "readByte", path, null, "offset", -1);
