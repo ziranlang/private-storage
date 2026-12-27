@@ -55,3 +55,9 @@ JNI transport handle the service boundary. No Android storage code is copied.
 
 Run `tests/android/check.sh` to compile the provider and instrumentation against
 Android API 35. The standalone test manifest targets only its own test package.
+
+`tests/android/check.sh --apk` packages the provider and probe as
+`build/PreferencesProbe.apk` using Android Build Tools 35.0.0. Set
+`ANDROID_DEBUG_STORE_PASSWORD` for the local Android debug keystore. The build
+checks alignment and the APK signature. It does not access a device. The test
+component is `org.ziranlang.privatepreferences.test/com.ziran.modules.PreferencesProbe`.

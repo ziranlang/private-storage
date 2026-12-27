@@ -67,6 +67,11 @@ public final class PreferencesProbe extends Instrumentation {
                     && "float".equals(
                         snapshot.getJSONObject("gain").getString("type")),
                 "native numbers");
+            require("7".equals(snapshot.getJSONObject("count").get("value"))
+                    && "12345678901".equals(
+                        snapshot.getJSONObject("stamp").get("value"))
+                    && "0.5".equals(snapshot.getJSONObject("gain").get("value")),
+                "numbers serialized as strings");
             snapshot.getJSONObject("stamp").put("value", "9223372036854775807");
             JSONObject commit =
                 request("commit").put("clear", true).put("values", snapshot);
@@ -75,6 +80,12 @@ public final class PreferencesProbe extends Instrumentation {
                     && direct.getLong("stamp", 0) == Long.MAX_VALUE
                     && direct.getFloat("gain", 0) == 0.5f,
                 "typed writes");
+            JSONObject saved =
+                call(new PrivatePreferences(context), request("all"), true)
+                    .getJSONObject("values");
+            require("9223372036854775807".equals(
+                        saved.getJSONObject("stamp").get("value")),
+                "long precision after commit");
             snapshot.getJSONObject("count").put("value", "2147483648");
             call(provider, commit, false);
             require(direct.getInt("count", 0) == 7, "overflow");
