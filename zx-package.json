@@ -16,7 +16,7 @@
   },
   "hosts": {
     "service": "service.json",
-    "include": ["posix.c", "scope.h", "windows-storage.h"]
+    "include": ["posix.c", "scope.h", "linux-preferences.h", "windows-storage.h"]
   },
   "assets": ["LICENSE"]
 }

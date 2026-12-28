@@ -141,11 +141,29 @@ static int absolute_directory(const char *path, int create, int private) {
   return fd;
 }
 
+static int desktop_directory(const char *name, int create) {
+  const char *xdg = getenv("XDG_DATA_HOME");
+  char path[PATH_LIMIT];
+  if (!xdg || !*xdg) {
+    const char *home = getenv("HOME");
+    if (!home || !*home ||
+        snprintf(path, sizeof path, "%s/.local/share", home) >= (int)sizeof path) {
+      errno = ENODEV;
+      return -1;
+    }
+    xdg = path;
+  }
+  int base = absolute_directory(xdg, create, 0);
+  if (base < 0) {
+    return -1;
+  }
+  return close_with_errno(base, child_directory(base, name, create, 1, O_RDONLY));
+}
 #endif
 
 static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int create) {
-  const char *xdg = getenv("XDG_DATA_HOME");
 #ifdef __ANDROID__
+  const char *xdg = getenv("XDG_DATA_HOME");
   (void)runtime;
   (void)tree;
   (void)predecessor;
@@ -163,7 +181,7 @@ static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int crea
   if (predecessor) {
     return open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   }
-  char name[129], override[129], path[PATH_LIMIT];
+  char name[129], override[129];
   if (!component(field(runtime, tree, "desktopDirectory"), name)) {
     errno = EINVAL;
     return -1;
@@ -174,20 +192,7 @@ static int tree_root(ZxRuntime *runtime, ZxValue tree, int predecessor, int crea
       return absolute_directory(selected, create, 1);
     }
   }
-  if (!xdg || !*xdg) {
-    const char *home = getenv("HOME");
-    if (!home || !*home ||
-        snprintf(path, sizeof path, "%s/.local/share", home) >= (int)sizeof path) {
-      errno = ENODEV;
-      return -1;
-    }
-    xdg = path;
-  }
-  int base = absolute_directory(xdg, create, 0);
-  if (base < 0) {
-    return -1;
-  }
-  return close_with_errno(base, child_directory(base, name, create, 1, O_RDONLY));
+  return desktop_directory(name, create);
 #endif
 }
 #endif
@@ -235,24 +240,35 @@ static int regular(int directory, const char *name, int predecessor) {
   return fd;
 }
 
-static ZxValue document_path(ZxRuntime *runtime, int directory, const char *name) {
+static size_t private_parent(int directory, const char *name, char path[PATH_LIMIT]) {
   struct stat metadata;
   if (fstatat(directory, name, &metadata, AT_SYMLINK_NOFOLLOW) == 0) {
     if (!private_file(&metadata, 0)) {
-      return status(runtime, 0);
+      return 0;
     }
   } else if (errno != ENOENT) {
-    return status(runtime, 0);
+    return 0;
   }
 
-  // Resolve the same directory opened and validated by open_scope.
-  char link[64], path[PATH_LIMIT];
+  // Resolve the same directory opened and validated by the provider.
+  char link[64];
   snprintf(link, sizeof link, "/proc/self/fd/%d", directory);
-  ssize_t length = readlink(link, path, sizeof path);
+  ssize_t length = readlink(link, path, PATH_LIMIT);
   size_t name_length = strlen(name);
-  if (length <= 0 || path[0] != '/' || (size_t)length + name_length + 2 > sizeof path) {
+  if (length <= 0 || path[0] != '/' || (size_t)length + name_length + 2 > PATH_LIMIT) {
+    return 0;
+  }
+  path[length] = 0;
+  return (size_t)length;
+}
+
+static ZxValue document_path(ZxRuntime *runtime, int directory, const char *name) {
+  char path[PATH_LIMIT];
+  size_t length = private_parent(directory, name, path);
+  if (!length) {
     return status(runtime, 0);
   }
+  size_t name_length = strlen(name);
   path[length++] = '/';
   memcpy(path + length, name, name_length + 1);
   return reply(runtime, 1, "path", zx_utf8(runtime, path));
@@ -299,17 +315,22 @@ static int read_text(int directory, const char *name, int predecessor, char **ou
   return close_with_errno(fd, -1);
 }
 
-static ZxValue read_reply(ZxRuntime *runtime, int result, const char *bytes,
-                          size_t length) {
-  if (result < 0) {
-    return status(runtime, 0);
-  }
+static ZxValue checked_text(ZxRuntime *runtime, const char *bytes, size_t length) {
   ZxValue text = zx_utf8_bytes(runtime, bytes ? bytes : "", length);
   size_t checked;
   char *encoded = zx_to_utf8_bytes(runtime, text, &checked);
   int ok = length == checked && (!length || !memcmp(bytes, encoded, length));
   forget(encoded, checked);
-  if (!ok) {
+  return ok ? text : zx_void();
+}
+
+static ZxValue read_reply(ZxRuntime *runtime, int result, const char *bytes,
+                          size_t length) {
+  if (result < 0) {
+    return status(runtime, 0);
+  }
+  ZxValue text = checked_text(runtime, bytes, length);
+  if (text.type != ZX_STRING) {
     return status(runtime, 0);
   }
   ZxValue keys[] = {zx_utf8(runtime, "ok"), zx_utf8(runtime, "missing"),
@@ -405,6 +426,16 @@ static ZxValue modify_locked(ZxRuntime *runtime, int directory, const char *name
   return status(runtime, ok);
 }
 
+#ifndef _WIN32
+static int lock_directory(int directory) {
+  int locked;
+  do {
+    locked = flock(directory, LOCK_EX);
+  } while (locked && errno == EINTR);
+  return !locked;
+}
+#endif
+
 static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char *name,
                                   ZxValue request, int compare, int remove) {
   ZxValue text = field(runtime, request, "text");
@@ -423,11 +454,7 @@ static ZxValue compare_and_modify(ZxRuntime *runtime, int directory, const char 
     return status(runtime, 0);
   }
 #else
-  int locked;
-  do {
-    locked = flock(directory, LOCK_EX);
-  } while (locked && errno == EINTR);
-  if (locked) {
+  if (!lock_directory(directory)) {
     return status(runtime, 0);
   }
 #endif
@@ -481,6 +508,10 @@ static ZxValue read_preference(ZxRuntime *runtime, ZxJavaService *service,
 }
 #endif
 
+#if defined(__linux__) && !defined(__ANDROID__)
+#include "linux-preferences.h"
+#endif
+
 static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
 #ifndef __ANDROID__
   (void)context;
@@ -510,6 +541,14 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
     }
     ZxValue result = zx_java_call(runtime, storage->preferences, input);
     return result.type == ZX_STRING ? result : status(runtime, 0);
+  }
+#elif defined(__linux__)
+  ZxValue preferences = field(runtime, envelope, "preferences");
+  if (preferences.type != ZX_VOID) {
+    return envelope.heap->length == 1 && preferences.type == ZX_OBJECT &&
+                   bounded_wire(runtime, input)
+               ? linux_preferences(runtime, preferences)
+               : status(runtime, 0);
   }
 #endif
   ZxValue request = field(runtime, envelope, "request");

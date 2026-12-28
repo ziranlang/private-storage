@@ -6,7 +6,7 @@
 
 - Read binary recordings in bounded blocks, write clips and repair Android logs in the app’s private no-backup directory.
 
-- Read and edit Android preferences and resolve private database paths.
+- Read and edit private preferences and resolve database paths on Android and on Linux with an explicit app ID.
 
 - Read and write service JSON with the raw `ziran/json` host codec instead of
   the runner's JavaScript `JSON`. Malformed requests fail as before; a reply

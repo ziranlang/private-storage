@@ -56,11 +56,26 @@ Recording files reuse its JSON and JNI transport with Android API 35 SDK
 `Os.lstat`, `File` and `RandomAccessFile` for host I/O. The standalone probe
 exercises these operations and path checks inside its own Android sandbox.
 
-## Android settings and database paths
+## Private settings and database paths
+
+On Linux the launcher must set `ZIRAN_ANDROID_PACKAGE` to the application ID.
+Without that identity the service refuses preference and database requests.
+The service reuses the private document provider's directory checks, locking,
+UTF-8 validation and atomic file replacement, and the `ziran/json` host codec.
+It stores typed JSON in `$XDG_DATA_HOME/<package>/shared_prefs/<file>.json`
+and resolves database names under `$XDG_DATA_HOME/<package>/databases`.
+The usual XDG default applies. The database library must create files with
+mode 0600. Both edit operations finish the write before returning on Linux.
+Android continues to use `PrivatePreferences.java` and its SDK storage.
+
+Run `python3 -B modules/private-storage/tests/linux.py` from the SDK root to
+check the service contract, isolation, invalid batches and concurrent writers.
+`python3 -B tests/compiler/kotlin_android_context/linux.py` verifies Kotlin
+callers across separate Linux processes.
 
 The application can call `private-storage` with a single `preferences` object.
-`{"preferences":{"op":"packageName"}}` returns the installed application’s
-`Context.getPackageName()` in `packageName` and rejects any other fields.
+`{"preferences":{"op":"packageName"}}` returns the application ID
+in `packageName` and rejects any other fields.
 File operations require `file` (one ASCII component), `mode` (0 for `MODE_PRIVATE`)
 and `op`. No package name or directory is accepted. Scoped document clients
 cannot send these operations through their `request` field. Predecessor imports
@@ -78,7 +93,7 @@ continue to use their separate read-only provider.
 
 Invalid requests return `{ok:false}`. File names and keys use 1–128 ASCII
 letters, digits, dots, underscores or hyphens, excluding `.` and `..`. Messages
-are bounded to 1 MiB. This provider uses the Android SDK directly. The reference
+are bounded to 1 MiB. The Android provider uses the SDK directly. The reference
 implementations reviewed were AOSP API 36.1 `ContextImpl` and
 `SharedPreferencesImpl` (Apache 2.0). Existing private-storage C99 routing and
 JNI transport handle the service boundary. No Android storage code is copied.
