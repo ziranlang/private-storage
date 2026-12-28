@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Private recording files work on Linux below the app’s data folder, with the same requests and path checks as on Android.
+
 - Read the installed Android application’s package name for explicit intents.
 
 - Read binary recordings in bounded blocks, write clips and repair Android logs in the app’s private no-backup directory.

@@ -240,6 +240,18 @@ static int regular(int directory, const char *name, int predecessor) {
   return fd;
 }
 
+/* The path of a directory opened and validated by the provider. */
+static size_t directory_path(int directory, char path[PATH_LIMIT]) {
+  char link[64];
+  snprintf(link, sizeof link, "/proc/self/fd/%d", directory);
+  ssize_t length = readlink(link, path, PATH_LIMIT);
+  if (length <= 0 || length >= PATH_LIMIT || path[0] != '/') {
+    return 0;
+  }
+  path[length] = 0;
+  return (size_t)length;
+}
+
 static size_t private_parent(int directory, const char *name, char path[PATH_LIMIT]) {
   struct stat metadata;
   if (fstatat(directory, name, &metadata, AT_SYMLINK_NOFOLLOW) == 0) {
@@ -250,16 +262,8 @@ static size_t private_parent(int directory, const char *name, char path[PATH_LIM
     return 0;
   }
 
-  // Resolve the same directory opened and validated by the provider.
-  char link[64];
-  snprintf(link, sizeof link, "/proc/self/fd/%d", directory);
-  ssize_t length = readlink(link, path, PATH_LIMIT);
-  size_t name_length = strlen(name);
-  if (length <= 0 || path[0] != '/' || (size_t)length + name_length + 2 > PATH_LIMIT) {
-    return 0;
-  }
-  path[length] = 0;
-  return (size_t)length;
+  size_t length = directory_path(directory, path);
+  return length + strlen(name) + 2 > PATH_LIMIT ? 0 : length;
 }
 
 static ZxValue document_path(ZxRuntime *runtime, int directory, const char *name) {
@@ -510,6 +514,7 @@ static ZxValue read_preference(ZxRuntime *runtime, ZxJavaService *service,
 
 #if defined(__linux__) && !defined(__ANDROID__)
 #include "linux-preferences.h"
+#include "linux-recordings.h"
 #endif
 
 static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
@@ -543,6 +548,12 @@ static ZxValue call(ZxRuntime *runtime, void *context, ZxValue input) {
     return result.type == ZX_STRING ? result : status(runtime, 0);
   }
 #elif defined(__linux__)
+  ZxValue recording = field(runtime, envelope, "recording");
+  if (recording.type != ZX_VOID) {
+    return envelope.heap->length == 1 && recording.type == ZX_OBJECT
+               ? linux_recording(runtime, recording)
+               : recording_error(runtime, "Invalid recording request");
+  }
   ZxValue preferences = field(runtime, envelope, "preferences");
   if (preferences.type != ZX_VOID) {
     return envelope.heap->length == 1 && preferences.type == ZX_OBJECT &&

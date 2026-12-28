@@ -12,6 +12,7 @@ PACKAGE = 'org.ziranlang.storage'
 OK = {'ok': True}
 FAIL = {'ok': False}
 COMMITTED = dict(OK, committed=True)
+ERROR = object()
 
 
 def request(op, file='settings', **fields):
@@ -20,6 +21,77 @@ def request(op, file='settings', **fields):
 
 def edit(values, clear=False, op='commit'):
     return request(op, values=values, clear=clear)
+
+
+def recording(op, path, **fields):
+    return {'recording': dict(op=op, path=path, **fields)}
+
+
+def recordings(calls, directory, root):
+    """The cases of tests/android/PreferencesProbe.java. ERROR expects a named failure."""
+    log = 'probe/night/log'
+    every = bytes(i & 255 for i in range(4096))
+
+    def run(*cases, **options):
+        replies = calls(*(recording(*case[0], **case[1]) for case in cases), **options)
+        for (request, fields, expected), result in zip(cases, replies, strict=True):
+            if expected is ERROR:
+                assert result['ok'] is False and result['error'], (request, fields, result)
+            else:
+                assert result == dict(OK, value=expected), (request, fields, result)
+
+    def case(op, path, expected, **fields):
+        return (op, path), fields, expected
+
+    run(case('root', '', ERROR), package=None)
+    data = 'probe/night/bytes'
+    bad_chunks = ('0', '00g0', 'FF', '００', 42, '00' * 4097)
+    run(case('root', '', str(root)), case('isDirectory', '', True), case('list', '', []),
+        case('mkdirs', 'probe/night', True), case('mkdirs', 'probe/night', False),
+        case('writeBytes', data, True, hex=every.hex()), case('appendBytes', data, True, hex='80ff'),
+        case('appendBytes', data, True, hex=''),
+        *(case(op, data, ERROR, hex=bad) for op in ('writeBytes', 'appendBytes') for bad in bad_chunks),
+        *(case(op, path, ERROR, hex='00') for op in ('writeBytes', 'appendBytes') for path in ('', '../outside')))
+    assert (root / data).read_bytes() == every + b'\x80\xff'
+    assert stat.S_IMODE((root / data).stat().st_mode) == 0o600
+    assert stat.S_IMODE((root / 'probe/night').stat().st_mode) == 0o700
+    run(case('writeBytes', data, True, hex=''), case('length', data, 0), case('delete', data, True),
+        case('open', log, ERROR, mode='r'), case('open', log, ERROR, mode='rws'), case('exists', log, False),
+        case('length', log, 0), case('delete', log, False), case('read', log, ERROR),
+        case('write', 'absent/log', ERROR, text='x'), case('exists', 'absent/log', False),
+        case('open', log, True, mode='rw'), case('exists', log, True), case('isDirectory', log, False),
+        case('write', log, True, text='old'), case('write', log, True, text='é'),
+        case('append', log, True, text='🌙\n'), case('open', log, True, mode='r'),
+        case('read', log, 'é🌙\n'), case('length', log, 7),
+        case('readBytes', log, 'c3a9', offset=0, length=2),
+        case('readBytes', log, 'f09f8c990a', offset=2, length=8192),
+        case('readBytes', log, '', offset=7, length=1), case('readBytes', log, '', offset=0, length=0),
+        case('readBytes', log, ERROR, offset=-1, length=1), case('readBytes', log, ERROR, offset=0, length=-1),
+        case('readBytes', log, ERROR, offset=0, length=8193),
+        case('readByte', log, 195, offset=0), case('readByte', log, -1, offset=7),
+        case('readByte', log, ERROR, offset=-1), case('setLength', log, ERROR, length=1.5),
+        case('setLength', log, True, length=2), case('read', log, 'é'), case('list', log, None), case('list', 'missing', None),
+        case('write', log + '/below', ERROR, text='x'))
+    for bad in ('/abs', '../outside', 'probe/./night', 'probe//night', 'probe/', 'a\\b', 'a\0b', 7):
+        run(case('exists', bad, ERROR), case('rename', log, ERROR, to=bad))
+    run(case('delete', '', ERROR), case('rename', log, ERROR, to=''), case('unknown', log, ERROR),
+        case('delete', 'probe/night', False))
+    link, outside = root / 'probe/link', directory / 'outside'
+    outside.mkdir(mode=0o700)
+    for target in (root / 'probe/night', outside, root / 'missing'):
+        link.symlink_to(target)
+        run(*(case(op, 'probe/link/log', ERROR, hex='00', text='bad') for op in ('writeBytes', 'append', 'write')),
+            case('mkdirs', 'probe/link/deep', ERROR), case('rename', log, ERROR, to='probe/link/moved'),
+            case('open', 'probe/link', ERROR, mode='rw'), case('delete', 'probe/link', ERROR))
+        link.unlink()
+    assert not list(outside.iterdir()) and not (root / 'missing').exists()
+    link.hardlink_to(root / log)
+    run(case('read', log, ERROR), case('append', log, ERROR, text='x'))
+    link.unlink()
+    run(case('rename', log, True, to='probe/saved'), case('read', 'probe/saved', 'é'),
+        case('list', 'probe', ['night', 'saved']), case('rename', log, False, to='probe/other'),
+        case('delete', 'probe/saved', True), case('delete', 'probe/night', True), case('delete', 'probe', True),
+        case('list', '', []))
 
 
 def check(directory):
@@ -106,10 +178,12 @@ def check(directory):
     saved.write_text(json.dumps({'x': 'a' * (1024 * 1024 - 64)}))
     assert calls(edit({'more': 'é' * 40})) == [FAIL]
     assert 'more' not in json.loads(saved.read_text())
+    recordings(calls, directory, root / 'no_backup')
     root.rename(directory / 'moved')
     root.symlink_to(directory / 'moved')
     assert calls(read, database, edit({})) == [FAIL] * 3
-    print(f'PASS Linux package isolation, persistence, concurrent edits, {len(invalid)} invalid requests, links and size limits')
+    assert 'error' in calls(recording('root', ''))[0]
+    print(f'PASS Linux package isolation, recording files, persistence, concurrent edits, {len(invalid)} invalid requests, links and size limits')
 
 
 if __name__ == '__main__':

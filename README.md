@@ -28,7 +28,11 @@ The browser uses the mount's original IndexedDB database and the IDBFS v21
 validates UTF-8 and reports write success after transaction completion. The
 format is documented in the [Emscripten IDBFS source](https://raw.githubusercontent.com/emscripten-core/emscripten/3.1.56/src/library_idbfs.js).
 
-## Android recording files
+## Recording files
+
+Android and Linux accept these requests. On Linux the root is
+`$XDG_DATA_HOME/<package>/no_backup` for the application ID in
+`ZIRAN_ANDROID_PACKAGE`, folders are created with mode 0700 and files with 0600.
 
 Send `{"recording":{"op":"append","path":"night/log","text":"42\n"}}` to
 `private-storage`. Replies are `{"ok":true,"value":...}` or
@@ -52,7 +56,7 @@ Traversal, empty components, symlinks and linked regular files are rejected.
   return true.
 
 The existing C99 document store uses a different root and document semantics.
-Recording files reuse its JSON and JNI transport with Android API 35 SDK
+On Android they reuse its JSON and JNI transport with Android API 35 SDK
 `Os.lstat`, `File` and `RandomAccessFile` for host I/O. The standalone probe
 exercises these operations and path checks inside its own Android sandbox.
 
