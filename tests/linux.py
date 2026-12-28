@@ -114,4 +114,4 @@ def check(directory):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as temporary:
-        check(Path(temporary))
+        check(Path(temporary).resolve())
