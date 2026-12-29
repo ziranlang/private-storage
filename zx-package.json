@@ -10,9 +10,9 @@
     }
   },
   "dependencies": {
-    "ziran/storage": "b929b54ceaac7013c830391dfd2365fd7ab09e3d",
-    "ziran/host": "78a3539be14001e463cd085bffaca94f4215e427",
-    "ziran/json": "af6c2265c0bd88f08877d4dc8c01ed2efaab0a3e"
+    "ziran/storage": "3468af9ee7790aad580a18776c29c27333d63a0d",
+    "ziran/host": "ac45147050b49be61107dac7188074e52cf79f87",
+    "ziran/json": "2fefe61c0757f647417e246bcaf73d89ab73c703"
   },
   "hosts": {
     "service": "service.json",
